@@ -556,6 +556,37 @@ namespace crt
       font-size: 0.75rem;
       color: #666;
     }
+    /* statusbalk Sensor 1..4 (gridstatus.js): alleen voor een Gebruiker in Patient meten */
+    .sensor-status-bar {
+      display: none;
+      margin-bottom: 1rem;
+      padding: 0.5rem 0.8rem;
+      border: 2px solid #e65100;
+      border-radius: 6px;
+      background: #ffe0b2;
+      align-items: center;
+      gap: 2rem;
+    }
+    body.um-meten .sensor-status-bar { display: flex; }
+    .ss-item { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+    .ss-label { font-size: 0.85rem; font-weight: 600; color: #444; }
+    .ss-marks { display: flex; align-items: center; gap: 0.4rem; }
+    .ss-mark { display: inline-block; width: 16px; height: 16px; border: 3px solid; box-sizing: border-box; }
+    .ss-circle { border-radius: 50%; }
+    .ss-on { border-color: #1b5e20; background: #81c784; }
+    .ss-off { border-color: #b71c1c; background: #ef9a9a; }
+    .sensor-status-bar button.ss-help {
+      margin-left: auto;
+      width: 1.8rem;
+      height: 1.8rem;
+      padding: 0;
+      border: 2px solid #e65100;
+      border-radius: 50%;
+      background: #fff;
+      color: #e65100;
+      font-weight: 700;
+      cursor: pointer;
+    }
     /* download-dialogen en Info (gridmeasinfo.js) */
     .mi-overlay {
       position: fixed;

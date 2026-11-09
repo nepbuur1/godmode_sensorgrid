@@ -1,0 +1,85 @@
+// by Marius Versteegen, 2026
+// Sensor status bar of the Grid visualization page (Gebruiker, Patient meten): per sensor a
+// circle (sensor grid sends data) and a square (its loadcell sends data). Served separately.
+
+#pragma once
+
+namespace crt
+{
+	const char GRID_STATUS_JS[] = R"rawliteral(
+    // gridstatus.js - statusbalk "Sensor 1..4" onder de snapshotbalk. Alleen zichtbaar voor een
+    // Gebruiker in Patient meten (grid.css: body.um-meten). Per sensor een cirkel (de sensorgrid
+    // stuurt metingen) en rechts daarvan een vierkant (de loadcell stuurt metingen): groen of rood.
+    // fetchAll() (grid.html) geeft elke live meting door via ssUpdate().
+
+    // Zo lang mag de laatste meting van een sensor oud zijn (ageMs van /api/allmeasurements) om nog
+    // als "stuurt data" te gelden. De server pollt de sensoren om de beurt; een sensor die niet
+    // antwoordt houdt de andere hooguit ~1,2 s op (6 x 200 ms), daarom ruim daarboven.
+    const SS_MAX_AGE_MS = 3000;
+    // Zo lang mag de laatste geslaagde fetch geleden zijn; daarna (server weg, of bezig met de
+    // SD-kaart) staat alles op rood.
+    const SS_MAX_FETCH_AGE_MS = 3000;
+
+    let ssLast = null;     // laatste /api/allmeasurements-antwoord
+    let ssLastMs = 0;      // tijdstip daarvan (Date.now())
+
+    function ssBuild() {
+      const bar = document.getElementById('sensorStatusBar');
+      if (!bar || bar.childElementCount > 0) return;
+      SENSOR_IDS.forEach(id => {
+        const item = bar.appendChild(miEl('div', 'ss-item'));
+        item.appendChild(miEl('div', 'ss-label', 'Sensor ' + id));
+        const marks = item.appendChild(miEl('div', 'ss-marks'));
+        marks.appendChild(miEl('span', 'ss-mark ss-circle ss-off')).id = 'ssGrid' + id;
+        marks.appendChild(miEl('span', 'ss-mark ss-square ss-off')).id = 'ssLc' + id;
+      });
+      const help = bar.appendChild(miEl('button', 'ss-help', '?'));
+      help.type = 'button';
+      help.title = 'Uitleg van de kleuren';
+      help.onclick = ssShowHelp;
+      ssRefresh();
+    }
+
+    function ssUpdate(all) {
+      ssLast = all;
+      ssLastMs = Date.now();
+      ssRefresh();
+    }
+
+    function ssSet(el, on, text) {
+      if (!el) return;
+      el.classList.toggle('ss-on', on);
+      el.classList.toggle('ss-off', !on);
+      el.title = text;
+    }
+
+    function ssRefresh() {
+      const fresh = ssLast !== null && Date.now() - ssLastMs <= SS_MAX_FETCH_AGE_MS;
+      SENSOR_IDS.forEach(id => {
+        const d = fresh && Array.isArray(ssLast.sensors) ? ssLast.sensors.find(x => x.id === id) : null;
+        const gridOn = !!d && typeof d.ageMs === 'number' && d.ageMs >= 0 && d.ageMs <= SS_MAX_AGE_MS && d.count > 0;
+        const lcOn = gridOn && !!d.hasLoadcell;
+        ssSet(document.getElementById('ssGrid' + id), gridOn,
+          'Sensor ' + id + (gridOn ? ' stuurt metingen' : ' stuurt geen metingen'));
+        ssSet(document.getElementById('ssLc' + id), lcOn,
+          'Loadcell van sensor ' + id + (lcOn ? ' stuurt metingen' : ' stuurt geen metingen'));
+      });
+    }
+
+    function ssShowHelp() {
+      const box = miOpen('Uitleg statusbalk');
+      box.appendChild(miEl('p', '', 'Onder elk sensorlabel staan een cirkel en een vierkant.'));
+      box.appendChild(miEl('p', '', 'Cirkel: de sensor (het sensorgrid). Groen: de sensor stuurt metingen. ' +
+        'Rood: er komen geen metingen van deze sensor binnen (bijvoorbeeld uit, leeg of buiten bereik).'));
+      box.appendChild(miEl('p', '', 'Vierkant: de loadcell van die sensor. Groen: de loadcell stuurt metingen. ' +
+        'Rood: er komen geen loadcellmetingen binnen (geen loadcell aangesloten, of de sensor zelf stuurt niets).'));
+      box.appendChild(miEl('p', 'pid-note', 'Voorbeeld: een groene cirkel met een rood vierkant onder "Sensor 1" betekent ' +
+        'dat sensor 1 wel metingen van zijn druksensoren stuurt, maar geen loadcellmetingen.'));
+      miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
+    }
+
+    document.addEventListener('DOMContentLoaded', ssBuild);
+    setInterval(ssRefresh, 500);   // ook rood worden als er geen antwoorden meer komen
+)rawliteral";
+
+} // end namespace crt

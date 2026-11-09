@@ -1463,3 +1463,43 @@ to COM5.
   snapshots_andere_ files; the server refuses recordings there). An empty `andere/` folder made by the first
   flash may still be on the card. Tests again: 140 SD checks per run (roles 0/1/2, incl. "zzz_ refused"), the
   other suites unchanged; on the device it boots and mounts the card.
+- The ? explanation of the paste field got the paragraph "Belangrijk: zorg ervoor dat patient-ids niet hinten naar
+  de naam van de patient, ivm privacy waarborging." above the Excel tip.
+
+### Sensor status bar in Patient Meten (2026-11-01)
+- Gebruiker, Patient Meten: an orange bar below the snapshot bar with Sensor 1..4, each with a circle (sensor grid
+  sends measurements) and a square (its loadcell sends measurements), green or red, plus a round ? button that
+  explains the colours. New `crt_GridStatus.h` (/gridstatus.js); fetchAll() passes each live answer to ssUpdate().
+- `/api/allmeasurements` got `ageMs` per sensor (ms since its last measurement, -1 = never): the server keeps the
+  last values of a sensor that stopped, so without it the page could not see that a sensor went away. Green = at
+  most 3 s old; no answer from the server for more than 3 s makes everything red.
+- The square follows `hasLoadcell`, which the sensor determines once at boot (HX711 detected). A loadcell that is
+  unplugged while the sensor runs therefore stays green until the sensor restarts.
+- Verified in headless Edge: 114 checks (roles 0/1/2 in all three modes: visible only for Gebruiker in Patient
+  Meten, colours per sensor, stale data, server gone and back, the ? dialog), plus a screenshot; the regression
+  suites all pass (140, 216, 146, 83, 46, 27, 33). Server flashed, boots and mounts the SD card. Not yet seen on
+  the device with real sensors.
+
+### sensorgrid_v7.md: web interface section rewritten (2026-11-09)
+- The section "The web interface" was out of date in places (stats table with average/sqrt(var), recordings with
+  loadcellGram, Capture Sum starting the noise measurement, no recording chart, no Herkalibreer, no meta storage,
+  a size table from when the Grid page was one file). It now follows the code: pages and access, roles and
+  navigation, the Grid View layout, one table of what each role and user mode sees, and per part (display controls,
+  sensor widgets, selected sensor/circle panels, sensor status bar, Record & Play with the recording chart,
+  Herkalibreer druksensoren, snapshots, dialogs and file names, SD card with a folder tree, page settings and meta,
+  served files).
+- The app list row of server_v7 and the "Web Interface" protocol bullets were updated; the setup steps (Linux ports,
+  idf.py) were left as they were.
+- New known limitations: the leave-page check only counts downloads, so content saved with Opslaan on the SD card
+  still triggers "nog niet opgeslagen"; loadcell presence is detected at boot; settings live per browser.
+
+### Leave-page check counts the SD card (2026-11-09)
+- `unsavedText()` (crt_GridHtml.h) only looked at `downloaded`, so after a successful Opslaan on the SD card the
+  question "... nog niet opgeslagen" still came when leaving the Grid View (a Gebruiker cannot download at all). It
+  now also accepts `sdName` (saved with Opslaan, or loaded from the card), like the check before Upload / Laden
+  already did. New frames or a new snapshot clear `sdName`, so the question returns for new content.
+- Verified in headless Edge: 25 checks (Patient Meten and Admin/Onderzoeker: recording and snapshots before and after
+  Opslaan, new content, a download still counts; Meting Bekijken: snapshots). Against the old code the same test
+  fails in 4 checks. Server flashed on COM5; it boots, but the SD card did not mount this time
+  ("send_if_cond returned 0x108", card did not respond) with unchanged SD code and config, so probably the card or
+  its 5V/wiring.

@@ -25,6 +25,7 @@
 #include "crt_AccountWeb.h"
 #include "crt_SdStore.h"
 #include "crt_GridSd.h"
+#include "crt_GridStatus.h"
 
 // Define USE_TIMED_DISCOVERY to use time-based discovery (10s window).
 // Undefine to revert to the v5 behaviour of waiting for a fixed sensor count.
@@ -569,12 +570,15 @@ namespace crt
 
 		void handleApiAllMeasurements()
 		{
+			unsigned long nowMs = millis();
 			String json = "{\"sensors\":[";
 			for (int id = 1; id <= 4; id++)
 			{
 				if (id > 1) json += ",";
 				SensorState& s = sensors[id];
 				json += "{\"id\":" + String(id) + ",";
+				// ms since the last measurement of this sensor arrived, -1 if never (sensor status bar)
+				json += "\"ageMs\":" + String(s.seen ? (long)(nowMs - s.lastSeenMs) : -1L) + ",";
 				json += "\"count\":" + String(s.seen ? (int)s.measurementCount : 0) + ",";
 				json += "\"hasLoadcell\":" + String(s.hasLoadcell ? "true" : "false") + ",";
 				json += "\"loadcellRaw\":" + String(s.loadcellRaw) + ",";
@@ -680,6 +684,9 @@ namespace crt
 			});
 			server.on("/gridsd.js", HTTP_GET, [this]() {
 				server.send(200, "application/javascript", GRID_SD_JS);
+			});
+			server.on("/gridstatus.js", HTTP_GET, [this]() {
+				server.send(200, "application/javascript", GRID_STATUS_JS);
 			});
 			server.on("/api/sensors", HTTP_GET, [this]() {
 				handleApiSensors();

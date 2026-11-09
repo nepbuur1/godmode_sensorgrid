@@ -19,6 +19,7 @@ namespace crt
   <script src="/gridsnapshot.js"></script>
   <script src="/gridmeasinfo.js"></script>
   <script src="/gridsd.js"></script>
+  <script src="/gridstatus.js"></script>
   <script src="/gridhistogram.js"></script>
   <script src="/gridplot.js"></script>
   <script src="/gridcircle.js"></script>
@@ -130,6 +131,7 @@ namespace crt
         <input type="range" id="snapSlider" min="0" max="0" value="0" style="flex:1;" oninput="snapSliderChange(this.value)"/>
       </div>
     </div>
+    <div class="sensor-status-bar" id="sensorStatusBar"></div>
     <div class="sensor-layout hide-meten">
       <div class="sensor-widget" id="sw1" onclick="onSensorPanelClick(1, event)">
         <h3>Sensor 1</h3>
@@ -429,13 +431,13 @@ namespace crt
       document.getElementById("chkSingleY").checked = true;
       recShowClipRow();
     }
-    // Niet-opgeslagen (niet gedownloade) recording en/of snapshots: in Patient meten en voor Admin en
-    // Onderzoeker beide, in Meting bekijken alleen snapshots, in Snapshots bekijken niets.
+    // Niet-opgeslagen (niet gedownload en niet op de SD-kaart) recording en/of snapshots: in Patient
+    // meten en voor Admin en Onderzoeker beide, in Meting bekijken alleen snapshots, in Snapshots bekijken niets.
     function unsavedText() {
-      const snap = snapFrames.length > 0 && !MI_SNAP.downloaded;
+      const snap = snapFrames.length > 0 && !MI_SNAP.downloaded && !MI_SNAP.sdName;
       if (userMode === "bekijken") return snap ? "U heeft nog niet-opgeslagen snapshots." : null;
       if (userMode !== "meten" && !(userRole >= 1)) return null;
-      const rec = recFrames.length > 0 && !MI_REC.downloaded;
+      const rec = recFrames.length > 0 && !MI_REC.downloaded && !MI_REC.sdName;
       if (rec && snap) return "U heeft uw laatste recording en snapshots nog niet opgeslagen.";
       if (rec) return "U heeft uw laatste recording nog niet opgeslagen.";
       if (snap) return "U heeft uw laatste snapshots nog niet opgeslagen.";
@@ -1199,6 +1201,7 @@ namespace crt
         const res = await fetch("/api/allmeasurements");
         if (!res.ok) return;
         const all = await res.json();
+        ssUpdate(all);   // statusbalk (gridstatus.js)
         applyFrame(all);
         if (recState === 'recording') {
           const filtered = {sensors: all.sensors.map(d => {
