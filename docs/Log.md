@@ -1650,3 +1650,136 @@ to COM5.
   loaded meta never used for roles 0 and 1, checkbox on/off, Remove Offset checks it, captures and Norm SumCap
   with the offset, Norm AutoCal without), plus the earlier tests (170, 192, 36, 27, 30, 37). On the device
   (COM5): /grid complete (64,056 bytes), gridcircle.js and grid.css equal the source.
+
+### Patient Meten and Kalibreren load the calibration files when they open (2026-11-13)
+- Request of the user: when Patient Meten or Kalibreren opens (every role), first do "Laden
+  SensorgridKalibratie" and "Laden LoadcellKalibratie". `calAutoLoad` (gridcalfiles.js), called from accPage;
+  `pageReady` is only set when it is done, so live data starts after the calibration is in place.
+- No dialog when it works (my choice: a dialog at every page open would be in the way). A dialog "Kalibratie
+  niet geladen" names per file what failed; the calibration of the browser then stays in use for that kind.
+  A request without an answer is given up after 15 s (AbortController).
+- Server: `current_state` can now be read by every role; writing is still for an Admin only
+  (`SdStore::roleAllowed`).
+- Open point, reported to the user: a Tare, Calibrate or Herkalibreer by an Onderzoeker is not written to
+  current_state, so the next page open replaces it with what is on the card.
+- The user also confirmed: offsets are to be saved with a recording or snapshot and applied when it is loaded
+  (already so, via the meta), and need not survive a new browser session. Their use for Norm AutoCal comes later.
+- GRID_HTML is 64,148 bytes.
+- Verified in headless Edge: new test (71 checks: files applied, order, no dialog, missing files, no card,
+  wrong kind, slow card delays live data, not on the other pages or for the Admin), plus the earlier tests
+  (46, 170, 192, 36, 27, 30, 37). On the device (COM5): /grid complete (64,148 bytes), gridcalfiles.js equals
+  the source, current_state without a login answers 401. Not verified on the device: the loading itself while
+  logged in as Gebruiker or Onderzoeker (no password here), so also not the new read permission.
+
+### Info line for the automatically loaded calibration (2026-11-13)
+- The user reported that the automatic loading did not seem to work: on Kalibreren as Onderzoeker,
+  kalibratie_check showed version 0 for every circle of sensor 2, although calibrations had been saved as Admin.
+  Not reproduced here (no login); the code path passes its tests, and the device serves the new files.
+  Possible causes that cannot be told apart from here: the file on the card holds no calibration for that
+  sensor (for example saved before the recalibration), the read was refused, or an old page was shown.
+- Because a successful load was invisible, it could not be checked what came from the card. Added: an info
+  line below the controls (`calAutoInfo`, gridcalfiles.js) with what was loaded and when it was put on the
+  card, and a Details dialog with the summary per sensor as it was right after loading.
+- Verified in headless Edge: auto-load test now 83 checks, plus the earlier tests (40, 170, 192, 36, 27, 37).
+  On the device (COM5): /grid complete (64,148 bytes), gridcalfiles.js and grid.css equal the source.
+
+### Round numbers decided on the SD card; Onderzoeker saves after Herkalibreer (2026-11-13)
+- Decisions of the user: keep the meaning of the round number (global round, per circle the round of its last
+  update), keep it inside sensorgridKalibratie.json (no separate tracking file), and let the card decide it.
+- `calNumberRounds` (gridcalfiles.js): at every save of the sensor grid calibration the file on the card is read
+  first; a circle whose knots differ gets the next round, the others keep the card's number, no knots = 0. Reuses
+  `acFinishRun` (so the reset at 255 is the same). After the save the page takes over the saved file. First save
+  on an empty card keeps the browser's numbers. `calSaveToCard(k, moduleIds)` does the reading, merging,
+  numbering and writing for both kinds.
+- Herkalibreer (`acRunRecalibrate` -> `calAfterRecalib`), when the run changed the calibration: an Onderzoeker
+  saves the loadcell and the sensor grid calibration at once; an Admin gets the dialog "Herinnering" (text as
+  given by the user), closed by a click on it.
+- My own choice for the automatic save: only the sensors updated in this run are taken from the browser, the
+  others stay on the card as they are. So a browser that is behind the card cannot overwrite the calibration of
+  other sensors.
+- Server: an Onderzoeker may now write current_state (`SdStore::roleAllowed`); a Gebruiker still cannot.
+- Verified in headless Edge: new test (26 checks: reminder, numbering against the card in several situations,
+  idempotent second save, empty card, 255, unreadable card, automatic save with merge per sensor, failures),
+  plus the earlier tests (38, 32, 53, 170, 192, 36, 27). The recalibration itself is simulated in these tests.
+  On the device (COM5): /grid complete (64,148 bytes), gridcalfiles.js and gridautocalibui.js equal the source.
+  Not verified on the device: saving while logged in as Onderzoeker (new write permission), and a real
+  Herkalibreer followed by the save.
+
+### Info line replaced by the button "Kalibratie Details" (2026-11-13)
+- Request of the user: the line "Kalibratie geladen van de SD-kaart: ..." is gone; only its button remains,
+  renamed to "Kalibratie Details". The dialog now also lists what could not be loaded (that was in the line),
+  and the button is there after every automatic load, also when nothing could be loaded.
+- Verified in headless Edge (auto-load test) and on the device (COM5): gridcalfiles.js and grid.css equal the
+  source.
+
+### Meting Voorbereiden, Specials for the Onderzoeker, page hidden until the role is known (2026-11-13)
+- Requests of the user: Kalibratie Details also on the Grid View (Admin); a call-to-action button "Meting
+  Voorbereiden (Remove grid offsets en meet Loadcell Tarras)" with a "?" on the Grid View, Patient Meten and
+  Kalibreren; the fieldset Specials on the four pages of the Onderzoeker; and a report: after clicking
+  Snapshots Bekijken while a recording played, the page came up as "the Grid View", and only back / forward
+  gave the right page; "something like it happens more often".
+- New script gridprepare.js (crt_GridPrepare.h): the row below the controls. Meting Voorbereiden = removeOffset
+  + lcTare for every sensor that is enabled and sends measurements. The noise measurement after Remove Offset
+  (`residual` in grid.html) now handles several sensors at once. Own choices: a result dialog that names the
+  sensors, nothing is measured during playback, the tare is not written to the card.
+- Specials for the Onderzoeker: `rawOffsetShown` is true for Admin and Onderzoeker; a Gebruiker never uses the
+  offset.
+- Kalibratie Details moved into that row (right). On the Admin's Grid View it shows the calibration of the
+  browser at the moment of the click, because nothing is loaded automatically there.
+- The navigation report. Not reproduced: 32 page changes in a real browser on the device (also with a second
+  tab polling), 380 fetches of all files, and fetches during and after loading a 4 MB recording all went well.
+  What was found:
+  - The Grid page is in its default state (title "Grid View", everything except the Admin parts visible) until
+    /api/me has answered; normally that is about 50 ms. When that one request is slow the default state stays
+    visible, and when it failed the page stayed like that, with only "Home" in the navigation bar. That matches
+    the report. Fixed: the page stays hidden until the role is known, /api/me is retried (4 tries, 8 s timeout),
+    and after that a message with "Opnieuw proberen" is shown. Without a login the Grid page goes to /login.
+  - `server.send()` copies every page and script to the heap first and sends an empty body when that fails
+    (this was the "67 KB limit"). All pages and scripts are now sent with `send_P` (no copy). A script that
+    arrived empty would also have given a broken page.
+  - gridstatus.js started its timers before the rest of the page had loaded: one "SENSOR_IDS is not defined"
+    error per page load on the device (page loading takes about 1.1 s). The timers now start at DOMContentLoaded.
+  It is not proven that one of these was the cause of what the user saw.
+- Verified in headless Edge: new test (75 / 37 / 37 / 24 checks for the four pages), plus all earlier tests.
+- Verified on the device (COM5), in a real browser logged in with the test accounts (Onderzoeker and Gebruiker):
+  all 21 served files equal the source; a page padded to 89 KB arrives complete; the automatic loading of both
+  calibration files works for both roles (this was open since it was built); Meting Voorbereiden measured the
+  offsets of the one sensor that was sending (sensor 3, no loadcell data) and skipped the others; Specials on
+  the four pages of the Onderzoeker and not for the Gebruiker; with /api/me delayed by 4 s the page stays hidden
+  and then shows the right page; with /api/me failing the message appears and "Opnieuw proberen" reloads.
+  No page errors any more.
+- Not verified on the device: the Admin's Grid View (no Admin test account), a tare with a real loadcell, and
+  saving to current_state as Onderzoeker (Herkalibreer).
+- The card at that moment: sensorgridKalibratie.json (saved 2026-11-13 13:54:06) holds 6 calibrated circles for
+  sensor 3 and none for sensors 1, 2 and 4.
+
+### Record only after a successful Meting Voorbereiden (2026-11-13)
+- Request of the user: the button has its green border as long as it has not been pressed since the page
+  opened; on the page Kalibreren the press then checks that the sensor grids that are present also have their
+  loadcell, and reports which loadcell is missing and that the preparation of the calibration measurement
+  failed; after a successful preparation the border turns grey and Record becomes selectable; after Stop of a
+  recording Record is grayed and the border green again; hovering over the grayed Record button says that the
+  measurement has not been prepared.
+- gridprepare.js: `prepOk`, `prepSet`, `prepSync`. The Record button is wrapped in a span (`recWrap`) that
+  carries the tooltip, because a disabled button gets no mouse events (as for Herkalibreer). `recStop` calls
+  `prepSet(false)`.
+- Own choices:
+  - It holds on all three pages with the button (also the Admin's Grid View and Patient Meten for a Gebruiker);
+    the loadcell check only on Kalibreren.
+  - "Present sensor grid" = active sensor (enabled and sending); "loadcell present" = it sends loadcell
+    measurements (the green square of the status bar).
+  - On Kalibreren the offsets (and the tares of the loadcells that are there) are measured before the check, as
+    asked ("doet het zijn ding"); the dialog says what was measured.
+  - A failed press takes an earlier successful preparation back (the state is that of the last press). A
+    running recording keeps its Record button until Stop.
+- Verified in headless Edge: new test (21 checks per role for Patient Meten / Grid View, 28 for Kalibreren),
+  plus all earlier tests.
+- Verified on the device (COM5), in a real browser with the test accounts; only sensor 3 was sending, without
+  loadcell:
+  - Patient Meten as Gebruiker and as Onderzoeker: page opens with a green border and Record grayed, with the
+    tooltip; after the press grey border and Record selectable; Record, Stop: grayed and green again.
+  - Kalibreren as Onderzoeker: "Voorbereiding mislukt", "De loadcell van sensor 3 ontbreekt", Record stays
+    grayed.
+  - All 21 served files equal the source, no page errors.
+- Not verified on the device: a successful preparation on Kalibreren (needs a sensor with a working loadcell),
+  and the Admin's Grid View.

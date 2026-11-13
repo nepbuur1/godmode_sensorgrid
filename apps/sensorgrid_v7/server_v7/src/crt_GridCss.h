@@ -199,6 +199,18 @@ namespace crt
     .ctrl-calfiles .toggle-btn { padding: 0.4rem 0.6rem; font-size: 0.8rem; white-space: nowrap; }
     body.is-admin .ctrl-calfiles + .ctrl-meta { margin-left: 0; }
     .mi-box ul.cal-summary { margin: 0; padding-left: 1.2rem; font-size: 0.85rem; }
+    /* Tot de rol bekend is (accPage zet sg-ready) blijft de pagina verborgen: anders is de
+       volledige Grid View te zien zolang het antwoord van /api/me op zich laat wachten. */
+    body:not(.sg-ready) .page { visibility: hidden; }
+    /* rij onder de controls (gridprepare.js): Meting Voorbereiden met "?", rechts Kalibratie Details.
+       De inspringing is die van de knoppen in de recording-balk. */
+    .prep-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; padding: 0 calc(0.5rem + 2px); }
+    .prep-row .prep-btn { padding: 0.4rem 1rem; border: 2px solid #2a2; border-radius: 4px; background: #fff; color: #666; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .prep-row .prep-btn.prep-done { border-color: #999; }
+    .prep-row .prep-help { width: 1.8rem; height: 1.8rem; padding: 0; border: 2px solid #e65100; border-radius: 50%; background: #fff; color: #e65100; font-weight: 700; cursor: pointer; }
+    /* knop rechts in die rij: de bij het openen geladen kalibratie (calAutoInfo, gridcalfiles.js) */
+    .cal-auto-info { margin-left: auto; }
+    .cal-auto-info button { padding: 0.15rem 0.6rem; border: 1px solid #999; border-radius: 3px; background: #fff; color: #555; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
     .toggle-btn {
       padding: 0.4rem 1rem;
       border: 2px solid #999;
@@ -492,8 +504,9 @@ namespace crt
       font-weight: 600;
       color: #666;
     }
-    /* grijze Herkalibreer-knop: de muis gaat naar de span eromheen, die de uitleg toont (acRecalibTip) */
-    #btnRecalib:disabled {
+    /* grijze Herkalibreer- of Record-knop: de muis gaat naar de span eromheen, die de uitleg toont
+       (acRecalibTip, prepSync) */
+    #btnRecalib:disabled, #btnRecord:disabled {
       pointer-events: none;
     }
     .rec-play-panel button:disabled {

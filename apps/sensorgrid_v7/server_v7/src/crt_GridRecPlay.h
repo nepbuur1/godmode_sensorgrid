@@ -99,6 +99,7 @@ namespace crt
       document.getElementById('btnPlay').disabled = (recFrames.length === 0);
       document.getElementById('btnDownload').disabled = (recFrames.length === 0);
       if (typeof acOnRecordingLoaded === 'function') acOnRecordingLoaded();
+      prepSet(false);   // een volgende opname vraagt een nieuwe Meting Voorbereiden (gridprepare.js)
       recUpdateInfo();
       updateRecChart();
       miAfterStop();

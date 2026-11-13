@@ -173,7 +173,7 @@ namespace crt
 			Session* s = currentSession();
 			if (!s || s->mustChange) { redirect("/login"); return; }
 			if (store.role(s->idx) < minRole) { redirect(landingPage(s)); return; }
-			server.send(200, "text/html", html);
+			server.send_P(200, "text/html", html);
 		}
 
 		// --- API handlers ---
@@ -436,7 +436,7 @@ namespace crt
 			server.on("/login", HTTP_GET, [this]() {
 				Session* s = currentSession();
 				if (s && !s->mustChange) { redirect(landingPage(s)); return; }
-				server.send(200, "text/html", LOGIN_HTML);
+				server.send_P(200, "text/html", LOGIN_HTML);
 			});
 			server.on("/account", HTTP_GET, [this]() {
 				servePage(ACCOUNT_HTML, Role::Gebruiker);
@@ -448,10 +448,10 @@ namespace crt
 				servePage(ACCOUNTS_MANAGE_HTML, Role::Onderzoeker);
 			});
 			server.on("/account.css", HTTP_GET, [this]() {
-				server.send(200, "text/css", ACCOUNT_CSS);
+				server.send_P(200, "text/css", ACCOUNT_CSS);
 			});
 			server.on("/account.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", ACCOUNT_JS);
+				server.send_P(200, "application/javascript", ACCOUNT_JS);
 			});
 
 			server.on("/api/login", HTTP_POST, [this]() { handleLogin(); });

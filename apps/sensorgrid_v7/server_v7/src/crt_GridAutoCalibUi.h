@@ -130,6 +130,11 @@ namespace crt
       recUpdateInfo();
       acRenderResultPanel(acLastRun);
       if (selectedSensorId !== null && selectedCircleIdx !== null) acUpdateCircleInfo(selectedSensorId, selectedCircleIdx);
+      // de kalibratie is gewijzigd: Onderzoeker -> meteen naar de SD-kaart, Admin -> herinnering
+      // (calAfterRecalib, gridcalfiles.js), met de modules waarin een cirkel is bijgewerkt
+      if (run.applied) {
+        calAfterRecalib(Object.keys(okByModule).filter(function(mid) { return okByModule[mid].some(Boolean); }).map(Number));
+      }
       return acLastRun;
     }
 

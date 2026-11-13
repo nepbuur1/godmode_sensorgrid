@@ -229,6 +229,12 @@ The server serves every page itself (WiFi `SCOLIOSE`, http://192.168.4.1). Each 
 
 Without a login, `/` and `/grid` redirect to `/login`. The measurement APIs (`/api/sensors`, `/api/measurements/{1..4}`, `/api/allmeasurements`) are open; the SD card API (`/api/sd/...`) and the account API (`/api/me`, `/api/accounts`, ...) need a login, apart from `/api/login` and `/api/forgot`. The test client client_v7 sends the header `X-Sensorgrid-Test` (see `sensorgrid_common/crt_SensorGridHttp.h`), which lets it fetch `/` and `/grid` without logging in; its dashboard tests fetch `/test`.
 
+**The role comes from `/api/me`** (`account.js`, `accFetchMe`). Every page asks it when it has loaded and builds itself from the answer (`window.accPage(me)`):
+- No answer or a server error: three more tries, 0.7 s apart, each with a timeout of 8 s. The device handles one request at a time, so an answer can take seconds (for example while another window loads a recording from the SD card).
+- Still no answer: the page shows the message "De pagina kon niet volledig worden geladen" with the button **Opnieuw proberen** (`accNoServer`), also when `accPage` throws. The login page is the exception: it works without the answer.
+- 401 (no login): the Grid View goes to `/login`, like the other pages.
+- **The Grid View stays hidden until the role is known** (since 2026-11-13): `.page` is hidden until `accPage` has set `body.sg-ready` (`grid.css`). Before that, the page is in its default state, which is the full Grid View layout; a Gebruiker or Onderzoeker saw that for as long as `/api/me` took, and kept seeing it when the request failed.
+
 #### Roles and navigation
 
 | | Admin | Onderzoeker | Gebruiker |
@@ -264,7 +270,7 @@ The page titled **Sensormetingen** shows a horizontal bar per sensor for up to 8
 
 **Layout, top to bottom** (which parts are visible depends on the role and the user mode, see the table below):
 
-1. **Controls**: the Admin fieldset **Specials**, the fieldsets **Sensor Value**, **Kleurnormalisatie**, **Display** and **Panels**, the Admin fields **Stats Filter** and **Value Filter**, and the Admin buttons for the calibration files and for **Upload Meta** / **Download Meta**.
+1. **Controls**: the fieldset **Specials** (Admin and Onderzoeker), the fieldsets **Sensor Value**, **Kleurnormalisatie**, **Display** and **Panels**, the Admin fields **Stats Filter** and **Value Filter**, and the Admin buttons for the calibration files and for **Upload Meta** / **Download Meta**.
 2. **Record & Play panel** (grey border), with an **Info** button on a second row. While a recording plays: a frame slider and the **recording chart** below the panel.
 3. **Herkalibreer result panel** (teal), after a recalibration.
 4. **Snapshot panel** (purple border), with the note field of a snapshot as its last row.
@@ -280,7 +286,9 @@ In the table: ✓ = visible (in a mode: for Gebruiker and Onderzoeker), **O** = 
 | Element | Admin | Patient Meten | Meting Bekijken | Snapshots Bekijken |
 |---|---|---|---|---|
 | Live sensor data | ✓ | ✓ | – | – |
-| Specials: checkbox Show Raw with remove offset used | ✓ | – | – | – |
+| Specials: checkbox Show Raw with remove offset used | ✓ | **O** | **O** | **O** |
+| Meting Voorbereiden with its "?" | ✓ | ✓ | – | – |
+| Kalibratie Details | ✓ (the calibration of the browser) | ✓ (what was loaded from the card) | – | – |
 | Sensor Value | Raw, Norm SumCap, Norm IndivCap, Norm AutoCal | **O**: Raw, Norm AutoCal | **O**: Raw, Norm AutoCal (Gebruiker: fixed Norm AutoCal) | – (fixed: Norm AutoCal) |
 | Kleurnormalisatie | ✓ | **O** | **O** (Gebruiker: fixed MaxFixed) | – (fixed: MaxFixed) |
 | Display (Grays / Colors) | ✓ | **O** | ✓ | ✓ |
@@ -315,7 +323,7 @@ In the table: ✓ = visible (in a mode: for Gebruiker and Onderzoeker), **O** = 
 | Circle panel (Capture Indiv 1-3, Auto-PWL line) | ✓ | – | – | – |
 | Status line "Laatste update" | ✓ | ✓ | – | – |
 
-Implementation: Admin-only elements have the class `admin-only` (hidden unless `body.is-admin`). The mode of a Gebruiker or Onderzoeker is the body class `um-<mode>` (`applyUserMode` in `gridusermode.js`), and elements carry `hide-meten`, `hide-bekijken`, `hide-snapshots` and `hide-gebruiker` (hidden in every mode) (`grid.css`). What an Onderzoeker does see in a mode carries `oz-meten`, `oz-bekijken` or `oz-kalibreren`: for an Onderzoeker `applyUserMode` removes the hide classes of those elements. Remove Offset is also hidden under Norm AutoCal, which ignores the offset.
+Implementation: Admin-only elements have the class `admin-only` (hidden unless `body.is-admin`). The mode of a Gebruiker or Onderzoeker is the body class `um-<mode>` (`applyUserMode` in `gridusermode.js`), and elements carry `hide-meten`, `hide-bekijken`, `hide-snapshots` and `hide-gebruiker` (hidden in every mode) (`grid.css`). What an Onderzoeker does see in a mode carries `oz-meten`, `oz-bekijken`, `oz-snapshots` or `oz-kalibreren`: for an Onderzoeker `applyUserMode` removes the hide classes of those elements. Remove Offset is also hidden under Norm AutoCal, which ignores the offset.
 
 **User modes (Gebruiker and Onderzoeker):**
 - The mode comes from `?mode=`, or else from the last choice (localStorage `sgUserMode`). Without any choice the user is sent back to Home. The page title (heading and browser tab) is the mode: Patient Meten, Meting Bekijken or Snapshots Bekijken.
@@ -330,14 +338,14 @@ Implementation: Admin-only elements have the class `admin-only` (hidden unless `
 - **Snapshots Bekijken**: Laden a snapshot series from the SD card. The replay starts at once, with the Step/Goto buttons and (from 4 snapshots) a slider.
 - In Meting Bekijken and Snapshots Bekijken the page never fetches live data, so the sensors only show what was loaded. All sensors are enabled, and in Meting Bekijken single y-axis is on. Sensor Value is fixed to Norm AutoCal (without calibration data the circles show 0) and Kleurnormalisatie to MaxFixed, except for an Onderzoeker in Meting Bekijken. This is enforced again after the meta of a loaded file is applied (`enforceUserMode`). While the two are fixed they are not written to the cookies (`umForced`), so a choice made elsewhere in this browser survives.
 
-**Live data:** while nothing is played or replayed, the page fetches `/api/allmeasurements` every 100 ms (a `setTimeout` loop that accounts for the response time), but only once the role is known, and never in Meting Bekijken or Snapshots Bekijken. When a sensor reports `snapshotRequested` (its physical snapshot button), the page takes a snapshot as if **Snapshot** was clicked.
+**Live data:** while nothing is played or replayed, the page fetches `/api/allmeasurements` every 100 ms (a `setTimeout` loop that accounts for the response time), but only once the role is known and, on Patient Meten and Kalibreren, the calibration files have been loaded from the SD card, and never in Meting Bekijken or Snapshots Bekijken. When a sensor reports `snapshotRequested` (its physical snapshot button), the page takes a snapshot as if **Snapshot** was clicked.
 
 ##### Display controls
 
 The three fieldsets apply to all four sensors. Hovering 1.5 s over a radio button or a fieldset title shows a short explanation (`data-tip`).
 
 **Sensor Value**, what a circle shows:
-- **Raw**: the raw value (0..65535). Only for an Admin with **Show Raw with remove offset used** checked: minus the offset of Remove Offset.
+- **Raw**: the raw value (0..65535). Only for an Admin or Onderzoeker with **Show Raw with remove offset used** checked: minus the offset of Remove Offset / Meting Voorbereiden.
 - **Norm SumCap** (Admin): grams through the per-sensor sum calibration: `calibrateSumGrams / (maxSumCaptured - avResidualNoiseSum) * (value - offset)`.
 - **Norm IndivCap** (Admin): grams through the manual per-circle calibration (up to 3 capture points, piecewise linear).
 - **Norm AutoCal**: grams from the auto-calibration knots of each circle (*Herkalibreer druksensoren*), applied to the absolute raw value without offset. Circles without knots show 0. As long as no circle has knots, choosing it shows a popup that a calibration or an upload is needed first, and the previous mode stays.
@@ -380,9 +388,22 @@ Each widget shows one sensor (module):
 ##### Selected sensor and circle panels
 
 Clicking a sensor widget selects it (green border) and opens the **selected sensor panel**. Clicking the panel or the widget again deselects it.
-- **Remove Offset** (Admin only, since 2026-11-13): takes the current values of that sensor array as the baseline (the offset), and checks **Show Raw with remove offset used**. It also measures the remaining noise for 1 s (`avResidualNoiseSum`). Who uses the offset:
-  - **Raw**: only for an Admin, and only while the checkbox **Show Raw with remove offset used** (fieldset **Specials**, left of Sensor Value) is checked. The checkbox is unchecked when the page opens and is not stored, like the offsets themselves.
-  - **The other roles never use it**, also not under Raw and also not when a loaded file brings offsets in its meta (`rawOffsetShown` in `gridcircle.js`).
+- **Remove Offset** (Admin only, since 2026-11-13): takes the current values of that sensor array as the baseline (the offset), and checks **Show Raw with remove offset used**. It also measures the remaining noise for 1 s (`avResidualNoiseSum`; several sensors can be measured at the same time, `residual` in `grid.html`). Who uses the offset:
+  - **Raw**: only for an Admin or an Onderzoeker, and only while the checkbox **Show Raw with remove offset used** (fieldset **Specials**, left of Sensor Value) is checked. The checkbox is unchecked when the page opens and is not stored, like the offsets themselves. An Onderzoeker has the fieldset on all four pages (since 2026-11-13); in Snapshots Bekijken it has no visible effect, because Norm AutoCal is fixed there.
+  - **A Gebruiker never uses it**, also not when a loaded file brings offsets in its meta (`rawOffsetShown` in `gridcircle.js`). The offsets are still part of what a Gebruiker saves.
+- **Meting Voorbereiden (Remove grid offsets en meet Loadcell Tarras)** (since 2026-11-13; `gridprepare.js`): a button in a row directly below the controls, on the Grid View of the Admin and on Patient Meten and Kalibreren for every role. It does for every active sensor what Remove Offset and the loadcell **Tare** do for one sensor:
+  - **Active** means: the sensor is enabled (Enable Sensor) and sends measurements (the green circle of the status bar, `ssState` in `gridstatus.js`). The tare is taken only when the sensor also sends loadcell measurements (the green square).
+  - A dialog **Meting voorbereid** lists per sensor what was measured, and which sensors were skipped. Without an active sensor, or while a recording or snapshots are played (the values on the page are then not live), nothing is measured and the dialog says so (**Meting niet voorbereid**).
+  - **On the page Kalibreren** it then checks that every active sensor also sends loadcell measurements (the green square). If not, the dialog is **Voorbereiding mislukt**: "De loadcell van sensor 3 ontbreekt: hij stuurt geen metingen." and "Daardoor is de voorbereiding van de kalibratiemeting mislukt.", followed by what was measured all the same. A sensor that should not take part must be switched off first (Enable Sensor).
+  - **Record only after a successful preparation** (`prepOk`, `prepSync`):
+    - Until the last press has succeeded, the button has a green border and **Record** is grayed. Hovering over the grayed Record button shows after 0.3 s "De meting is nog niet voorbereid. Druk eerst op de knop Meting Voorbereiden." (a `span` around the button carries the text, as for Herkalibreer).
+    - After a successful press the border is grey and Record can be pressed.
+    - **Stop** of a recording makes Record grayed and the border green again: every recording needs its own preparation. Pause does not.
+    - A press that fails (nothing measured, or on Kalibreren a missing loadcell) also takes a successful preparation back. A recording that is running keeps its Record button until Stop.
+    - This holds on every page with the button (Grid View of the Admin, Patient Meten, Kalibreren). Playing, loading and saving a recording do not depend on it.
+  - Like Remove Offset it checks **Show Raw with remove offset used**, so for an Admin or Onderzoeker Raw then shows the value minus the offset.
+  - The tare is not written to the SD card by this button. It is in the meta of what is saved afterwards; an Onderzoeker's next Herkalibreer saves it to the card.
+  - The **?** next to it opens the dialog "Meting voorbereiden": unload the loadcells and the sensor grid, then press the button; that measures the offsets so they can be compensated for.
   - The Admin's manual calibration (Norm SumCap, Norm IndivCap, Capture Sum, Capture Indiv) always works with the value minus the offset, whatever the checkbox says, so a capture and its later use stay consistent.
   - **Norm AutoCal ignores the offset**: its knots map the absolute raw value to grams, and the zero level is part of the calibration staircase. That is why the button is hidden under Norm AutoCal. Herkalibreer druksensoren does not use the offset either.
   - Recorded frames and snapshots always hold the raw values. Only the meta of a saved file carries the offsets.
@@ -407,9 +428,9 @@ An orange bar directly below the snapshot panel, for an Admin and in Patient Met
 
 ##### Record & Play panel
 
-- **Record** (turns red): each live frame is added to the recording as `{id, count, values, hasLoadcell, loadcellRaw}` per sensor. A disabled sensor is stored as empty data. A new Record discards the previous recording and its Info.
+- **Record** (turns red; grayed until Meting Voorbereiden has succeeded, see *Meting Voorbereiden*): each live frame is added to the recording as `{id, count, values, hasLoadcell, loadcellRaw}` per sensor. A disabled sensor is stored as empty data. A new Record discards the previous recording and its Info.
 - **Pause** (orange): pauses and resumes recording without losing frames.
-- **Stop**: ends the recording and enables Play. Then the dialog for saving follows (see *Saving and loading*): for an Admin the Download dialog ("Recording downloaden"), in Patient Meten (Gebruiker, Onderzoeker) the Opslaan dialog ("Recording opslaan"), on the page Kalibreren no dialog, unless it was already downloaded or saved while paused.
+- **Stop**: ends the recording and enables Play; Record is grayed again until the next Meting Voorbereiden. Then the dialog for saving follows (see *Saving and loading*): for an Admin the Download dialog ("Recording downloaden"), in Patient Meten (Gebruiker, Onderzoeker) the Opslaan dialog ("Recording opslaan"), on the page Kalibreren no dialog, unless it was already downloaded or saved while paused.
 - **Play** (turns green) replays the frames at the 100 ms rate and loops. Press it again to return to live data. **Pause** next to it pauses the playback. On Play, if no sensor is selected, the first enabled sensor with data is selected, and then circle 0, so the recording chart appears at once. While playing, a slider shows and sets the position.
 - **Download** / **Upload** (pc) and **Opslaan** / **Laden** (SD card): see *Saving and loading*. Download and Opslaan are enabled when there are frames and recording is paused or stopped. A loaded recording starts playing at once.
 - **Herkalibreer druksensoren**: see below.
@@ -438,7 +459,10 @@ This calibrates every pressure circle against the loadcell, from a **calibration
 - **Timestamp per sensor array:** every module in which at least one circle was updated gets the time of the run (`calibratedAt`). A module without an updated circle, or one that is not in the recording, keeps its old time.
 - **After a successful run:** the calibration date is set, and the recording is tagged as a calibration recording (in its meta, so a download or save carries the new calibration). The recording then counts as new content for the "already downloaded" check.
 - **Result panel** (teal): the version and date, per module the number of circles ok / overgeslagen / niet belast, a **Details** table with the reason or the knots per circle, and **Sluiten**.
-- **Version bytes:** each circle has a byte 0..255 (0 = never calibrated); the global version is the highest. At 255 all bytes are reduced by 128 first. kalibratie_check shows how many rounds a circle missed.
+- **Round numbers (version bytes):** each circle has a byte 0..255: the number of the round in which it was last calibrated (0 = never); the global round number is the highest. At 255 all bytes are reduced by 128 first. kalibratie_check shows how many rounds a circle missed. **The SD card decides the numbers** (since 2026-11-13): they are assigned when the sensor grid calibration is saved on the card, see *Calibration files*. What the browser shows right after a Herkalibreer is provisional until then.
+- **After a run that changed the calibration** (`calAfterRecalib`):
+  - **Onderzoeker** (page Kalibreren): the loadcell calibration and the sensor grid calibration go to the SD card at once, without a question. Only the sensors in which this run updated a circle are taken from the browser; the other sensors stay on the card as they are. A dialog "Kalibratie opgeslagen" lists what was saved, with the round ("ronde 3: 3 cirkels bijgewerkt"); "Kalibratie niet opgeslagen" gives the reason per file, and says that the new calibration then only applies in this browser.
+  - **Admin**: nothing is saved automatically. A dialog "Herinnering" says so ("Voor de admin-rol wordt na herkalibratie niet automatisch Opslaan SensorgridKalibratie en Opslaan LoadCellKalibratie uitgevoerd."); a click on it closes it.
 - **Use:** the knots are what Norm AutoCal shows, and they travel with every meta, recording and snapshot file.
 
 ##### Snapshot panel
@@ -524,7 +548,7 @@ The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`)
 
 ```
 /sdcard
-├── current_state/              the current calibration (Admin)
+├── current_state/              the current calibration (written by an Admin or Onderzoeker)
 │   ├── loadCellKalibratie.json
 │   ├── loadCellKalibratie.json.bak        the previous version
 │   ├── sensorgridKalibratie.json
@@ -566,7 +590,7 @@ The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`)
 | `GET /api/sd/file?path=<folder>/<name>` | the file |
 | `POST /api/sd/save?path=<folder>/<name>` | multipart upload; `{"ok":true}` or `{"ok":false,"error"}` with 400/401/409/500/503 |
 
-A Gebruiker can only list and read `patientmetingen`. `current_state` is for an Admin only, for reading and for writing; a save there replaces the file and keeps the previous version as `<name>.bak`, which is also what a read falls back to if the file itself is missing. An Onderzoeker is allowed more by the server (as before), but the page only offers patient measurements. Download and Upload to and from the pc never touch the server; in a user mode they are only hidden.
+A Gebruiker can only list and read `patientmetingen`. `current_state` can be read by every role (Patient Meten and Kalibreren load it when they open) and written by an Admin or an Onderzoeker (Herkalibreer saves the calibration); a save there replaces the file and keeps the previous version as `<name>.bak`, which is also what a read falls back to if the file itself is missing. An Onderzoeker is allowed more by the server (as before), but the page only offers patient measurements. Download and Upload to and from the pc never touch the server; in a user mode they are only hidden.
 
 **Hardware and configuration:**
 - The SPI driver is `SdCard` from `apps/hello_simcard/src/crt_SdCard.h`, with the wiring tested there: CS GPIO10, MOSI GPIO11, SCLK GPIO12, MISO GPIO13 (SPI2 IO_MUX pins), module fed from 5V, 20 MHz (see `hello_simcard.md`). A later switch to an SDMMC breakout (e.g. Adafruit 4682) only changes how `SdCard` mounts; `SdStore` works with ordinary file paths under `/sdcard`.
@@ -606,7 +630,22 @@ The settings and calibrations of the Grid View live **in the browser**, per pc a
 - Both also carry `version: 1` and `savedAt`. Times are ISO (UTC); `null` means unknown. The field names are those of the meta, and a file is applied with `applyMetaState`, restricted to the fields of its own kind: a loadcell file cannot change the sensor grid calibration or any setting, and the other way round.
 - **Upload / Laden** apply the file to this browser at once, and then show a dialog with per sensor what now applies and its timestamp. A file of the wrong kind is refused, with a hint (the other buttons, or Upload Meta). Laden without a file on the card says so.
 - **Opslaan** first shows what will be written (per sensor, with the timestamps) and asks **Ja, opslaan** / **Afbreken**, because it replaces the file on the card. The previous version stays there as `<name>.bak`.
-- For now nothing loads these files by itself: the page still starts from the cookies and localStorage of the browser.
+
+**Automatic loading (since 2026-11-13).** When the page **Patient Meten** or **Kalibreren** opens, for every role, it first loads both files from the SD card (`calAutoLoad` in `gridcalfiles.js`): the sensor grid calibration, then the loadcell calibration. This is what the two Laden buttons of the Admin do, but without a dialog when it works.
+- The page starts from the cookies and localStorage of the browser as before; the files from the card then replace the calibration (and store it in this browser). Live measurements are only fetched once this is done (`pageReady`), so nothing is shown or recorded with the old calibration.
+- **Kalibratie Details:** at the right of the row with Meting Voorbereiden, directly below the controls, is a small button **Kalibratie Details** (`calAutoInfo`). On the Grid View of the Admin, where nothing is loaded automatically, its dialog "Kalibratie in deze browser" shows the calibration that applies in the browser at that moment. On Patient Meten and Kalibreren its dialog shows what was loaded when the page opened: per file when it was put on the card, and per sensor what came from it (the number of calibrated circles with the time of the last recalibration; the tare and scale with the time of the last Tare or Calibrate). A file that could not be loaded is listed there with the reason.
+- What cannot be loaded is reported in a dialog "Kalibratie niet geladen", per file with the reason (no file on the card, no card, wrong kind of file, no connection; a request without an answer is given up after 15 s). For that kind the calibration of this browser stays in use.
+- The Grid View of the Admin, Meting Bekijken and Snapshots Bekijken do not load them: an Admin uses the buttons, and the viewing pages take the calibration from the file that is viewed.
+- **Consequence:** on these two pages the card is the source of the calibration. Herkalibreer druksensoren by an Onderzoeker writes both files to the card (see *Herkalibreer*). A Tare or Calibrate alone changes the calibration in the browser only: it is in the meta of what is saved afterwards, but it reaches the card only with the next Herkalibreer, and otherwise is replaced again the next time one of these pages opens.
+
+**Round numbers are assigned on the card (since 2026-11-13).** Every save of the sensor grid calibration (Opslaan SensorgridKalibratie, or the automatic save of an Onderzoeker) first reads the file that is on the card and compares per circle (`calNumberRounds` in `gridcalfiles.js`):
+- a circle whose knots differ from those on the card gets the next round number (highest number on the card + 1);
+- a circle with the same knots keeps the number it has on the card, whatever the browser said;
+- a circle without knots is 0; a circle that has knots on the card but no number yet counts as changed;
+- if nothing differs, the round number does not move; at 255 everything moves back by 128;
+- without a file on the card there is nothing to compare with: the first save keeps the numbers of the browser.
+- After the save the page takes over exactly what is on the card, so the browser and the card agree. If the card cannot be read, nothing is written.
+- The Opslaan button reports the outcome under the button, for example "opgeslagen op de SD-kaart (ronde 4: 2 cirkels bijgewerkt)".
 
 **Leaving the page.**
 - A link in the navigation bar (or the user menu) asks first, with **Ja** / **Nee, afbreken**, when there is data that has been neither downloaded nor saved on the SD card (saved with Opslaan, or loaded from the card):
@@ -639,6 +678,7 @@ The Grid View is one HTML page with a stylesheet and separate scripts (kept apar
 | `/gridstatus.js` | `crt_GridStatus.h` | sensor status bar |
 | `/gridcalfiles.js` | `crt_GridCalFiles.h` | calibration files (Admin): Upload / Download / Laden / Opslaan |
 | `/gridusermode.js` | `crt_GridUserMode.h` | user modes of Gebruiker and Onderzoeker (`applyUserMode`, `enforceUserMode`), unsaved-data check and the questions before leaving or re-recording, Panels checkboxes |
+| `/gridprepare.js` | `crt_GridPrepare.h` | the row below the controls: Meting Voorbereiden with its "?" (`prepInit`, `prepRun`), and Record only after a successful preparation (`prepOk`, `prepSync`) |
 | `/gridautocalib.js` | `crt_GridAutoCalib.h` | auto-calibration core (no DOM) |
 | `/gridautocalibui.js` | `crt_GridAutoCalibUi.h` | Herkalibreer button, result panel, kalibratie_check |
 | `/account.js`, `/account.css` | `crt_AccountHtml.h` | login check, navigation bar, user menu (shared by all pages) |
@@ -657,10 +697,12 @@ Press `Ctrl+]` to exit the monitor.
 
 ### Known limitations
 
-#### Grid page size limit (~67 KB)
-The pages are `const char[]` raw literals served with `server.send()`. When one response grows beyond approximately 67 KB, the ESP32 WebServer silently fails: it returns HTTP 200 with `Content-Length: 0` (an empty body); this was confirmed by adding 20 KB of padding. The exact threshold depends on the free heap.
+#### Page size: the former limit of ~67 KB (solved 2026-11-13)
+The pages and scripts are `const char[]` raw literals. They are sent with `server.send_P()`, which writes the literal straight to the client.
 
-The Grid View HTML with its core script (`GRID_HTML`, `crt_GridHtml.h`) is 64,056 bytes (62.6 KiB) since 2026-11-13 (it was 64,957 before the user mode functions moved to `gridusermode.js`), so still close to the limit; the device serves it completely. That is why everything else is served as separate files (see *Served files*): the largest are `gridautocalib.js` (28 KB), `gridrecchart.js` (21 KB), `grid.css` (16 KB), `gridmeasinfo.js` (15 KB), `gridrecplay.js` (12 KB), `gridsd.js` (12 KB) and `gridautocalibui.js` (10 KB). New features go into a separate script, not into `crt_GridHtml.h`.
+Until 2026-11-13 they were sent with `server.send(code, type, const char*)`. That overload first copies the whole text into a `String` on the heap. When no free block of that size is left, the copy is empty and the server answers HTTP 200 with `Content-Length: 0` (the library logs "String cast failed. Use send_P for long arrays"). That was the "limit of about 67 KB" of the Grid page, and it depended on the free heap at that moment, so in principle any page or script could arrive empty.
+
+Verified on the device: with `send_P` a Grid page padded to 89,037 bytes arrives complete. The Grid View HTML with its core script (`GRID_HTML`, `crt_GridHtml.h`) is 64,022 bytes as served; it no longer has to stay below a limit. New features still go into a separate script, to keep `crt_GridHtml.h` readable.
 
 #### Loadcell presence is detected at boot
 `hasLoadcell` (and so the loadcell square of the sensor status bar) reflects whether the sensor found an HX711 when it started. A loadcell unplugged while the sensor runs is still reported until the sensor restarts.

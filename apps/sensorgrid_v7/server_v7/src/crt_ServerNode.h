@@ -28,6 +28,7 @@
 #include "crt_GridStatus.h"
 #include "crt_GridCalFiles.h"
 #include "crt_GridUserMode.h"
+#include "crt_GridPrepare.h"
 
 // Define USE_TIMED_DISCOVERY to use time-based discovery (10s window).
 // Undefine to revert to the v5 behaviour of waiting for a fixed sensor count.
@@ -636,65 +637,71 @@ namespace crt
 
 			accounts.begin();
 			sdStore.begin();
+			// The pages and scripts are sent with send_P: straight from the literal. send() would
+			// first copy the whole text to the heap; when no free block of that size is left, it
+			// answers 200 with an empty body (that was the "67 KB limit" of the Grid page).
 			server.on("/", HTTP_GET, [this]() {
 				if (!accounts.allowPage()) return;   // not logged in: redirected to /login
-				server.send(200, "text/html", HOME_HTML);
+				server.send_P(200, "text/html", HOME_HTML);
 			});
 			// the former home page "Sensormetingen"; not in a navigation bar
 			server.on("/test", HTTP_GET, [this]() {
-				server.send(200, "text/html", INDEX_HTML);
+				server.send_P(200, "text/html", INDEX_HTML);
 			});
 			server.on("/grid", HTTP_GET, [this]() {
 				if (!accounts.allowPage()) return;   // not logged in: redirected to /login
-				server.send(200, "text/html", GRID_HTML);
+				server.send_P(200, "text/html", GRID_HTML);
 			});
 			server.on("/grid.css", HTTP_GET, [this]() {
-				server.send(200, "text/css", GRID_CSS);
+				server.send_P(200, "text/css", GRID_CSS);
 			});
 			server.on("/grid3d.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_3D_JS);
+				server.send_P(200, "application/javascript", GRID_3D_JS);
 			});
 			server.on("/gridrecplay.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_RECPLAY_JS);
+				server.send_P(200, "application/javascript", GRID_RECPLAY_JS);
 			});
 			server.on("/gridrecchart.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_RECCHART_JS);
+				server.send_P(200, "application/javascript", GRID_RECCHART_JS);
 			});
 			server.on("/gridsnapshot.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_SNAPSHOT_JS);
+				server.send_P(200, "application/javascript", GRID_SNAPSHOT_JS);
 			});
 			server.on("/gridmeasinfo.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_MEASINFO_JS);
+				server.send_P(200, "application/javascript", GRID_MEASINFO_JS);
 			});
 			server.on("/gridhistogram.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_HISTOGRAM_JS);
+				server.send_P(200, "application/javascript", GRID_HISTOGRAM_JS);
 			});
 			server.on("/gridplot.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_PLOT_JS);
+				server.send_P(200, "application/javascript", GRID_PLOT_JS);
 			});
 			server.on("/gridcircle.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_CIRCLE_JS);
+				server.send_P(200, "application/javascript", GRID_CIRCLE_JS);
 			});
 			server.on("/gridloadcell.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_LOADCELL_JS);
+				server.send_P(200, "application/javascript", GRID_LOADCELL_JS);
 			});
 			server.on("/gridautocalib.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_AUTOCALIB_JS);
+				server.send_P(200, "application/javascript", GRID_AUTOCALIB_JS);
 			});
 			server.on("/gridautocalibui.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_AUTOCALIBUI_JS);
+				server.send_P(200, "application/javascript", GRID_AUTOCALIBUI_JS);
 			});
 			server.on("/gridsd.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_SD_JS);
+				server.send_P(200, "application/javascript", GRID_SD_JS);
 			});
 			server.on("/gridstatus.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_STATUS_JS);
+				server.send_P(200, "application/javascript", GRID_STATUS_JS);
 			});
 			server.on("/gridcalfiles.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_CALFILES_JS);
+				server.send_P(200, "application/javascript", GRID_CALFILES_JS);
 			});
 			server.on("/gridusermode.js", HTTP_GET, [this]() {
-				server.send(200, "application/javascript", GRID_USERMODE_JS);
+				server.send_P(200, "application/javascript", GRID_USERMODE_JS);
+			});
+			server.on("/gridprepare.js", HTTP_GET, [this]() {
+				server.send_P(200, "application/javascript", GRID_PREPARE_JS);
 			});
 			server.on("/api/sensors", HTTP_GET, [this]() {
 				handleApiSensors();

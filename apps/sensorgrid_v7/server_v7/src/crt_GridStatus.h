@@ -60,12 +60,17 @@ namespace crt
       el.title = text;
     }
 
-    function ssRefresh() {
+    // Stuurt sensor id nu metingen, volgens het laatste antwoord? {grid, lc}; ook voor Meting
+    // Voorbereiden (gridprepare.js).
+    function ssState(id) {
       const fresh = ssLast !== null && Date.now() - ssLastMs <= SS_MAX_FETCH_AGE_MS;
+      const d = fresh && Array.isArray(ssLast.sensors) ? ssLast.sensors.find(x => x.id === id) : null;
+      const grid = !!d && typeof d.ageMs === 'number' && d.ageMs >= 0 && d.ageMs <= SS_MAX_AGE_MS && d.count > 0;
+      return {grid: grid, lc: grid && !!d.hasLoadcell};
+    }
+    function ssRefresh() {
       SENSOR_IDS.forEach(id => {
-        const d = fresh && Array.isArray(ssLast.sensors) ? ssLast.sensors.find(x => x.id === id) : null;
-        const gridOn = !!d && typeof d.ageMs === 'number' && d.ageMs >= 0 && d.ageMs <= SS_MAX_AGE_MS && d.count > 0;
-        const lcOn = gridOn && !!d.hasLoadcell;
+        const st = ssState(id), gridOn = st.grid, lcOn = st.lc;
         ssSet(document.getElementById('ssGrid' + id), gridOn,
           'Sensor ' + id + (gridOn ? ' stuurt metingen' : ' stuurt geen metingen'));
         ssSet(document.getElementById('ssLc' + id), lcOn,
@@ -100,9 +105,12 @@ namespace crt
       miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
     }
 
-    document.addEventListener('DOMContentLoaded', ssBuild);
-    setInterval(ssRefresh, 500);   // ook rood worden als er geen antwoorden meer komen
-    setInterval(ssStatusPoll, SS_STATUS_POLL_MS);
+    // De timers pas als de pagina er is: de scripts na dit bestand (met SENSOR_IDS) laden nog.
+    document.addEventListener('DOMContentLoaded', () => {
+      ssBuild();
+      setInterval(ssRefresh, 500);   // ook rood worden als er geen antwoorden meer komen
+      setInterval(ssStatusPoll, SS_STATUS_POLL_MS);
+    });
 )rawliteral";
 
 } // end namespace crt

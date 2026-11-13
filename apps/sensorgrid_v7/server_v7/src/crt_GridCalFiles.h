@@ -8,7 +8,8 @@
 namespace crt
 {
 	const char GRID_CALFILES_JS[] = R"rawliteral(
-    // gridcalfiles.js - de kalibratie als losse bestanden (alleen Admin; knoppen in #calFiles):
+    // gridcalfiles.js - de kalibratie als losse bestanden (knoppen in #calFiles, alleen Admin; de
+    // pagina's Patient Meten en Kalibreren laden ze bij het openen zelf: calAutoLoad):
     //   loadcell-kalibratie    current_state/loadCellKalibratie.json    tarra, schaal, bekend gewicht
     //   sensorgrid-kalibratie  current_state/sensorgridKalibratie.json  auto-kalibratie (knopen,
     //                          versiebytes, log) en de handmatige kalibratie (SumCap, IndivCap)
@@ -18,6 +19,9 @@ namespace crt
     // Calibrate, calibratedAt = laatste herkalibratie die de module bijwerkte (null = onbekend).
     // Een bestand heeft dezelfde velden als de meta (buildMetaState), zodat het met applyMetaState
     // wordt toegepast; alleen de velden van de eigen soort worden overgenomen.
+    // Rondenummers (calVer per cirkel, global.calibVersion): de SD-kaart is de baas. Bij elk
+    // opslaan van de sensorgrid-kalibratie worden ze bepaald tegen wat er op de kaart staat
+    // (calNumberRounds); wat de browser na een Herkalibreer zelf toont, is tot dan voorlopig.
 
     const CAL_DIR = 'current_state';
     const CAL_LC_FIELDS = ['lcTareOffset', 'lcScale', 'lcKnown', 'lcCalibratedAt'];
@@ -144,6 +148,10 @@ namespace crt
       const box = miOpen('Opslaan ' + k.label);
       box.appendChild(miEl('p', '', 'Dit vervangt ' + k.sdName + ' op de SD-kaart door de ' + k.word + ' van deze browser:'));
       calShowSummary(box, k);
+      if (k === CAL_KINDS.grid) {
+        box.appendChild(miEl('p', '', 'De rondenummers worden bij het opslaan bepaald: een cirkel waarvan de kalibratie ' +
+          'verschilt van wat nu op de kaart staat, krijgt het volgende rondenummer.'));
+      }
       const row = box.appendChild(miEl('div', 'mi-buttons'));
       miButton(row, 'Ja, opslaan', () => calSave(k));
       miButton(row, 'Afbreken', miClose);
@@ -151,36 +159,224 @@ namespace crt
     async function calSave(k) {
       const box = miOpen('Opslaan ' + k.label);
       box.appendChild(miEl('p', '', 'Bezig met opslaan op de SD-kaart...'));
-      const fd = new FormData();
-      fd.append('file', new Blob([JSON.stringify(calBuild(k), null, 2)], {type: 'application/json'}), k.sdName);
-      const r = await sdFetchJson('/api/sd/save?path=' + encodeURIComponent(CAL_DIR + '/' + k.sdName), {method: 'POST', body: fd});
-      if (!r.ok) { sdMessage('Opslaan mislukt', r.error); return; }
+      const r = await calSaveToCard(k, null);
+      if (r.error) { sdMessage('Opslaan mislukt', r.error); return; }
       miClose();
-      flashPopup(k.ids.save, 'opgeslagen op de SD-kaart', 1500);
+      flashPopup(k.ids.save, 'opgeslagen op de SD-kaart' + (r.rounds ? ' (' + r.rounds + ')' : ''), r.rounds ? 4000 : 1500);
     }
 
+    function calHasKnots(p) { return Array.isArray(p) && p.length >= 2; }
+    // Rondenummers van next (het bestand dat naar de kaart gaat) bepalen tegen card (wat er nu op
+    // de kaart staat): een cirkel waarvan de knopen verschillen van die op de kaart krijgt het
+    // volgende rondenummer (hoogste van de kaart + 1), de andere houden het nummer van de kaart;
+    // een cirkel zonder knopen is 0 (nooit gekalibreerd). Een cirkel die op de kaart wel knopen
+    // maar nog geen nummer had, telt als gewijzigd. Bij 255 schuift alles 128 terug (acFinishRun).
+    // Geeft een korte tekst voor de gebruiker.
+    function calNumberRounds(next, card) {
+      const bytes = {}, flags = {};
+      let global = (card.global && parseInt(card.global.calibVersion)) || 0;
+      SENSOR_IDS.forEach(id => {
+        const n = next.sensors[id] || {}, c = (card.sensors && card.sensors[id]) || {};
+        const pwl = Array.isArray(n.pwl) ? n.pwl : [];
+        const cp = Array.isArray(c.pwl) ? c.pwl : [], cv = Array.isArray(c.calVer) ? c.calVer : [];
+        bytes[id] = pwl.map((p, i) => Math.max(0, Math.min(255, parseInt(cv[i]) || 0)));
+        flags[id] = pwl.map((p, i) => calHasKnots(p) && (bytes[id][i] === 0 || JSON.stringify(p) !== JSON.stringify(cp[i])));
+        bytes[id].forEach(b => { if (b > global) global = b; });
+      });
+      const run = acFinishRun(bytes, global, flags);
+      let changed = 0;
+      SENSOR_IDS.forEach(id => {
+        const n = next.sensors[id];
+        if (!n || !Array.isArray(n.pwl)) return;
+        n.calVer = n.pwl.map((p, i) => calHasKnots(p) ? run.bytesByModule[id][i] : 0);
+        changed += flags[id].filter(Boolean).length;
+      });
+      next.global.calibVersion = run.global;
+      return changed > 0 ? 'ronde ' + run.global + ': ' + changed + (changed === 1 ? ' cirkel' : ' cirkels') + ' bijgewerkt'
+                         : 'ronde ' + run.global + ': geen cirkel gewijzigd';
+    }
+    // De kalibratie van soort k naar de SD-kaart. Eerst wat er nu op de kaart staat ophalen: voor
+    // de rondenummers, en met moduleIds (een lijst sensor-ids) om alleen die sensoren uit de
+    // browser te nemen en de andere te laten zoals ze op de kaart staan. moduleIds null = alles uit
+    // de browser. Na het opslaan geldt in de pagina precies wat op de kaart staat.
+    // Geeft {error} of {rounds: tekst over de rondenummers, '' bij de loadcell}.
+    async function calSaveToCard(k, moduleIds) {
+      const cur = await calFetchText(k);
+      if (cur.error && !cur.missing) return {error: cur.error};
+      let card = null;
+      if (cur.text) {
+        try { card = JSON.parse(cur.text); } catch (e) { card = null; }
+        if (calProblem(k, card)) card = null;   // onbruikbaar bestand: wordt vervangen
+      }
+      const next = calBuild(k);
+      if (card && moduleIds) {
+        SENSOR_IDS.forEach(id => { if (!moduleIds.includes(id) && card.sensors[id]) next.sensors[id] = card.sensors[id]; });
+      }
+      // zonder bestand op de kaart is er niets om tegen te nummeren: dan gelden de nummers van de browser
+      const rounds = (k === CAL_KINDS.grid && card) ? calNumberRounds(next, card) : '';
+      const fd = new FormData();
+      fd.append('file', new Blob([JSON.stringify(next, null, 2)], {type: 'application/json'}), k.sdName);
+      const r = await sdFetchJson('/api/sd/save?path=' + encodeURIComponent(CAL_DIR + '/' + k.sdName), {method: 'POST', body: fd});
+      if (!r.ok) return {error: r.error};
+      try { calApply(k, next); } catch (e) {}
+      return {rounds: rounds};
+    }
+
+    // Na een Herkalibreer druksensoren die de kalibratie wijzigde (acRunRecalibrate); moduleIds =
+    // de sensoren waarin een cirkel is bijgewerkt.
+    // Onderzoeker: de loadcell- en de sensorgrid-kalibratie van die sensoren gaan meteen naar de
+    // SD-kaart (de andere sensoren blijven daar zoals ze zijn), met een melding van de uitkomst.
+    // Admin: niets automatisch, alleen een herinnering.
+    async function calAfterRecalib(moduleIds) {
+      if (isAdmin) {
+        const box = miOpen('Herinnering');
+        box.appendChild(miEl('p', '', 'Voor de admin-rol wordt na herkalibratie niet automatisch Opslaan SensorgridKalibratie ' +
+          'en Opslaan LoadCellKalibratie uitgevoerd.'));
+        box.appendChild(miEl('p', 'pid-note', '(klik op deze dialog om hem te sluiten)'));
+        box.parentNode.onclick = miClose;
+        return;
+      }
+      if (userRole !== ROLE_ONDERZOEKER) return;
+      const box = miOpen('Kalibratie opslaan');
+      box.appendChild(miEl('p', '', 'Bezig met opslaan van de kalibratie op de SD-kaart...'));
+      const done = [], failed = [];
+      for (const k of [CAL_KINDS.lc, CAL_KINDS.grid]) {
+        const r = await calSaveToCard(k, moduleIds);
+        if (r.error) failed.push(k.label + ': ' + r.error);
+        else done.push(k.label + (r.rounds ? ' (' + r.rounds + ')' : ''));
+      }
+      const res = miOpen(failed.length === 0 ? 'Kalibratie opgeslagen' : 'Kalibratie niet opgeslagen');
+      const list = (intro, items) => {
+        if (items.length === 0) return;
+        res.appendChild(miEl('p', '', intro));
+        const ul = res.appendChild(miEl('ul', 'cal-summary'));
+        items.forEach(t => ul.appendChild(miEl('li', '', t)));
+      };
+      list('Na de herkalibratie op de SD-kaart gezet:', done);
+      list('Niet op de SD-kaart gezet:', failed);
+      if (failed.length > 0) {
+        res.appendChild(miEl('p', '', 'De nieuwe kalibratie geldt nu alleen in deze browser. Bij het opnieuw openen van deze ' +
+          'pagina wordt weer geladen wat op de kaart staat. Meld dit aan een Admin.'));
+      }
+      miButton(res.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
+    }
+
+    // Het bestand van soort k van de SD-kaart: {text}, of {error, missing} (missing = het bestand
+    // staat er niet). Na CAL_FETCH_MS zonder antwoord geldt het als geen verbinding.
+    const CAL_FETCH_MS = 15000;
+    async function calFetchText(k) {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), CAL_FETCH_MS);
+      try {
+        const r = await fetch('/api/sd/file?path=' + encodeURIComponent(CAL_DIR + '/' + k.sdName), {signal: ac.signal});
+        if (r.status === 404) return {error: 'Er staat nog geen ' + k.sdName + ' op de SD-kaart.', missing: true};
+        if (!r.ok) {
+          const j = await r.json().catch(() => null);
+          return {error: (j && j.error) || ('Fout ' + r.status + ' van de server.')};
+        }
+        return {text: await r.text()};
+      } catch (e) {
+        return {error: 'Geen verbinding met de server.'};
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     async function calLoad(k) {
       const box = miOpen('Laden ' + k.label);
       box.appendChild(miEl('p', '', 'Bezig met laden van de SD-kaart...'));
-      let text;
-      try {
-        const r = await fetch('/api/sd/file?path=' + encodeURIComponent(CAL_DIR + '/' + k.sdName));
-        if (r.status === 404) {
-          sdMessage('Laden mislukt', 'Er staat nog geen ' + k.sdName + ' op de SD-kaart. Sla de ' + k.word + ' eerst op met Opslaan ' + k.label + '.');
-          return;
-        }
-        if (!r.ok) {
-          const j = await r.json().catch(() => null);
-          sdMessage('Laden mislukt', (j && j.error) || ('Fout ' + r.status + ' van de server.'));
-          return;
-        }
-        text = await r.text();
-      } catch (e) {
-        sdMessage('Laden mislukt', 'Geen verbinding met de server.');
+      const r = await calFetchText(k);
+      if (r.error) {
+        sdMessage('Laden mislukt', r.error + (r.missing ? ' Sla de ' + k.word + ' eerst op met Opslaan ' + k.label + '.' : ''));
         return;
       }
       miClose();
-      calLoadText(k, text, 'sd');
+      calLoadText(k, r.text, 'sd');
+    }
+
+    // Patient Meten en Kalibreren (userMode 'meten', elke rol): bij het openen van de pagina eerst
+    // de sensorgrid- en de loadcell-kalibratie van de SD-kaart laden, zoals de knoppen Laden van de
+    // Admin, maar zonder dialoog als het lukt. done() als het klaar is, ook na een fout: pas dan
+    // haalt de pagina live metingen op. Wat niet lukt wordt gemeld; voor die soort blijft dan de
+    // kalibratie van deze browser gelden. Onder de controls komt de knop "Kalibratie Details"
+    // (calAutoInfo): per sensor wat er van de kaart kwam.
+    // Op de Grid View (Admin) wordt niets automatisch geladen; de knop toont daar de kalibratie
+    // die in de browser geldt.
+    // calAutoResult: null = niet van toepassing of nog bezig, anders de lijst met wat mislukte.
+    var calAutoResult = null;
+    async function calAutoLoad(done) {
+      if (userMode !== 'meten') {
+        done();
+        if (isAdmin) calAutoInfo(null, []);
+        return;
+      }
+      const failed = [], loaded = [];
+      for (const k of [CAL_KINDS.grid, CAL_KINDS.lc]) {
+        const r = await calFetchText(k);
+        let why = r.error || '';
+        if (!why) {
+          let obj;
+          try { obj = JSON.parse(r.text); } catch (e) { obj = undefined; }
+          why = calProblem(k, obj);
+          if (!why) {
+            try {
+              calApply(k, obj);
+              // lines: wat er nu van de kaart geldt (later kan de pagina het nog wijzigen)
+              loaded.push({k: k, savedAt: typeof obj.savedAt === 'string' ? obj.savedAt : null, lines: calSummary(k)});
+            } catch (e) { why = 'Het bestand kon niet worden toegepast: ' + e.message; }
+          }
+        }
+        if (why) failed.push(k.label + ': ' + why);
+      }
+      calAutoResult = failed;
+      done();
+      calAutoInfo(loaded, failed);
+      if (failed.length === 0) return;
+      const box = miOpen('Kalibratie niet geladen');
+      box.appendChild(miEl('p', '', 'Bij het openen van deze pagina kon de kalibratie niet van de SD-kaart worden geladen:'));
+      const ul = box.appendChild(miEl('ul', 'cal-summary'));
+      failed.forEach(t => ul.appendChild(miEl('li', '', t)));
+      box.appendChild(miEl('p', '', 'Daarvoor geldt nu de kalibratie die in deze browser staat; die kan verouderd zijn. ' +
+        'Meld dit aan een Admin.'));
+      miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
+    }
+
+    // Knop "Kalibratie Details", rechts in de rij onder de controls (#prepRow, gridprepare.js): wat
+    // er bij het openen van de pagina van de SD-kaart is geladen (per soort wanneer het daar is
+    // gezet, en per sensor wat er kwam) en wat niet geladen kon worden.
+    // loaded null (Grid View van de Admin, daar wordt niets automatisch geladen): de kalibratie
+    // die op het moment van klikken in de browser geldt.
+    function calAutoInfo(loaded, failed) {
+      const row = document.getElementById('prepRow');
+      if (!row) return;
+      const el = miEl('div', 'cal-auto-info');
+      el.id = 'calAutoInfo';
+      miButton(el, 'Kalibratie Details', () => {
+        if (loaded === null) {
+          const box = miOpen('Kalibratie in deze browser');
+          box.appendChild(miEl('p', '', 'Op de Grid View wordt de kalibratie niet automatisch van de SD-kaart geladen. ' +
+            'In deze browser geldt nu:'));
+          [CAL_KINDS.grid, CAL_KINDS.lc].forEach(k => {
+            box.appendChild(miEl('p', '', k.label));
+            calShowSummary(box, k);
+          });
+          miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
+          return;
+        }
+        const box = miOpen('Kalibratie van de SD-kaart');
+        if (loaded.length > 0) box.appendChild(miEl('p', '', 'Bij het openen van deze pagina geladen van de SD-kaart:'));
+        loaded.forEach(x => {
+          box.appendChild(miEl('p', '', x.k.label + ' (op de kaart gezet: ' + calWhen(x.savedAt) + ')'));
+          const ul = box.appendChild(miEl('ul', 'cal-summary'));
+          x.lines.forEach(s => ul.appendChild(miEl('li', '', s)));
+        });
+        if (failed.length > 0) {
+          box.appendChild(miEl('p', '', 'Bij het openen van deze pagina niet geladen:'));
+          const ul = box.appendChild(miEl('ul', 'cal-summary'));
+          failed.forEach(s => ul.appendChild(miEl('li', '', s)));
+        }
+        miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
+      }).id = 'btnCalAutoDetails';
+      row.appendChild(el);
     }
 
     // De knoppen: per soort een groep voor de pc en een groep voor de SD-kaart.

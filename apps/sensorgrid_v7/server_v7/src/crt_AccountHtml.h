@@ -152,10 +152,49 @@ namespace crt
       const l = document.getElementById('umList');
       if (l) l.classList.remove('open');
     });
+    // De ingelogde gebruiker (/api/me); null zonder login (401). Geen antwoord of een serverfout:
+    // nog drie keer proberen, daarna undefined. Het device behandelt een verzoek tegelijk, dus
+    // een antwoord kan seconden op zich laten wachten (bijvoorbeeld tijdens het laden van een
+    // recording van de SD-kaart in een ander venster).
+    async function accFetchMe() {
+      for (let i = 0; i < 4; i++) {
+        if (i > 0) await new Promise(r => setTimeout(r, 700));
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 8000);
+        try {
+          const r = await fetch('/api/me', {signal: ac.signal});
+          if (r.ok) return await r.json();
+          if (r.status === 401) return null;
+        } catch (e) {
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      return undefined;
+    }
+    // De pagina kan niet worden opgebouwd (geen antwoord van het device, of een fout in accPage):
+    // dat melden, in plaats van een pagina te tonen die niet bij de rol past.
+    function accNoServer() {
+      if (document.getElementById('accNoServer')) return;
+      const d = document.createElement('div');
+      d.id = 'accNoServer';
+      d.style.cssText = 'position:fixed;inset:0;z-index:3000;background:#fff;color:#222;display:flex;flex-direction:column;' +
+        'align-items:center;justify-content:center;gap:1rem;font-family:sans-serif;padding:1rem;text-align:center';
+      d.innerHTML = '<p>De pagina kon niet volledig worden geladen: geen (volledig) antwoord van het device.</p>' +
+        '<button onclick="location.reload()" style="padding:.5rem 1.2rem;font-size:1rem;cursor:pointer">Opnieuw proberen</button>';
+      document.body.appendChild(d);
+    }
     document.addEventListener('DOMContentLoaded', () => {
-      fetch('/api/me').then(r => r.ok ? r.json() : null).catch(() => null).then(me => {
+      accFetchMe().then(me => {
+        // de login-pagina werkt ook zonder dit antwoord
+        if (me === undefined && location.pathname !== '/login') { accNoServer(); return; }
         if (me && !me.mustChange) { umRender(me); navRender(me); }
-        if (typeof window.accPage === 'function') window.accPage(me);
+        try {
+          if (typeof window.accPage === 'function') window.accPage(me || null);
+        } catch (e) {
+          accNoServer();
+          throw e;
+        }
       });
     });
 )rawliteral";

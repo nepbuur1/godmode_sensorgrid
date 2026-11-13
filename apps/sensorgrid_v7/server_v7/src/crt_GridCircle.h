@@ -122,11 +122,12 @@ namespace crt
     //             0 voor een cirkel zonder auto-kalibratie.
     //   indivcap: de handmatige 3-punts kalibratie op de geoffsette waarde.
     //   sumcap:   schaling naar calGrams via maxSumCaptured.
-    //   raw:      de ruwe waarde; min de offset alleen bij een Admin die dat aanvinkt (rawOffsetShown).
-    // De offset (Remove Offset) is dus iets van de Admin: bij de andere rollen wordt hij nooit
-    // gebruikt, ook niet als een geladen bestand er een meebrengt.
-    var rawOffsetOn = false;   // checkbox "Show Raw with remove offset used" (Specials, Admin)
-    function rawOffsetShown() { return isAdmin && rawOffsetOn; }
+    //   raw:      de ruwe waarde; min de offset alleen bij een Admin of Onderzoeker die dat
+    //             aanvinkt (rawOffsetShown).
+    // Bij een Gebruiker wordt de offset (Remove Offset, Meting Voorbereiden) dus nooit gebruikt,
+    // ook niet als een geladen bestand er een meebrengt; hij gaat wel mee in wat wordt opgeslagen.
+    var rawOffsetOn = false;   // checkbox "Show Raw with remove offset used" (Specials: Admin, Onderzoeker)
+    function rawOffsetShown() { return rawOffsetOn && (isAdmin || userRole === ROLE_ONDERZOEKER); }
     function setRawOffset(on) {
       rawOffsetOn = !!on;
       document.getElementById("chkRawOffset").checked = rawOffsetOn;

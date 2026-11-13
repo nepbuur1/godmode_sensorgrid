@@ -184,11 +184,13 @@ namespace crt
 			server.send(code, "application/json", "{\"ok\":false,\"error\":\"" + msg + "\"}");
 		}
 
-		// May this role use the folder? current_state is for an Admin only; a Gebruiker reads
+		// May this role use the folder? current_state: every role reads it (the pages Patient Meten
+		// and Kalibreren load the calibration from it when they open); an Admin writes it, and an
+		// Onderzoeker too (Herkalibreer druksensoren saves the calibration). A Gebruiker reads
 		// patientmetingen only (and may write the measurement folders).
 		static bool roleAllowed(int role, Folder folder, bool forWriting)
 		{
-			if (folder == Folder::CurrentState) return role == (int)Role::Admin;
+			if (folder == Folder::CurrentState) return !forWriting || role >= (int)Role::Onderzoeker;
 			return forWriting || role != (int)Role::Gebruiker || folder == Folder::Patient;
 		}
 

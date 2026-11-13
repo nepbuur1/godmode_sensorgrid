@@ -22,6 +22,7 @@ namespace crt
   <script src="/gridstatus.js"></script>
   <script src="/gridcalfiles.js"></script>
   <script src="/gridusermode.js"></script>
+  <script src="/gridprepare.js"></script>
   <script src="/gridhistogram.js"></script>
   <script src="/gridplot.js"></script>
   <script src="/gridcircle.js"></script>
@@ -38,7 +39,7 @@ namespace crt
   <div class="page">
     <h1 id="pageTitle">Grid View</h1>
     <div class="controls">
-      <fieldset class="ctrl-group admin-only">
+      <fieldset class="ctrl-group hide-gebruiker oz-meten oz-bekijken oz-snapshots">
         <legend>Specials</legend>
         <label data-tip="Aan: Raw toont de ruwe waarde min de offset van Remove Offset. Uit: de ruwe waarde zelf."><input type="checkbox" id="chkRawOffset" onchange="setRawOffset(this.checked)"/> Show Raw with remove offset used</label>
       </fieldset>
@@ -312,11 +313,9 @@ namespace crt
     let calMode = "raw";
     let selectedSensorId = null;
     let selectedCircleIdx = null;
-    // Residual noise measurement state
-    let residualCollecting = false;
-    let residualSensorId = null;
-    let residualStartTime = 0;
-    let residualSamples = [];
+    // Ruismeting na Remove Offset (1 s), per sensor-id {start, samples}; meerdere sensoren tegelijk
+    // kan (Meting Voorbereiden, gridprepare.js).
+    const residual = {};
 
     // Per-sensor state
     const sensors = {};
@@ -388,8 +387,9 @@ namespace crt
       } catch (e) {}
     }
 
-    // Rol van de ingelogde gebruiker (via account.js -> window.accPage). Tot die bekend is geldt
-    // "geen Admin": de admin-only elementen blijven verborgen en de filters staan op hun default.
+    // Rol van de ingelogde gebruiker (via account.js -> window.accPage). Tot die bekend is blijft
+    // de pagina verborgen (body.sg-ready, grid.css): anders is de volledige Grid View te zien
+    // zolang het antwoord van /api/me op zich laat wachten.
     const ROLE_ADMIN = 2;
     const STATS_FILTER_DEFAULT = 0.9;
     const VALUE_FILTER_DEFAULT = 0.5;
@@ -399,9 +399,10 @@ namespace crt
     // Meting bekijken en Snapshots bekijken nooit live data op de sensoren verschijnt.
     let userMode = null;
     let pageReady = false;
-    let userRole = null;   // rol van de ingelogde gebruiker (0..2), null zonder login (testclient)
+    let userRole = null;   // rol van de ingelogde gebruiker (0..2), null tot accPage
     window.accPage = function(me) {
-      isAdmin = !!me && me.role === ROLE_ADMIN;
+      if (!me || me.mustChange) { location.href = "/login"; return; }
+      isAdmin = me.role === ROLE_ADMIN;
       document.body.classList.toggle("is-admin", isAdmin);
       if (!isAdmin) {
         // niet in de cookies: die horen bij wat een Admin in deze browser heeft ingesteld
@@ -415,12 +416,14 @@ namespace crt
           recolorAll();
         }
       }
-      userRole = me ? me.role : null;
-      if (me && me.role < ROLE_ADMIN) applyUserMode();
+      userRole = me.role;
+      if (me.role < ROLE_ADMIN) applyUserMode();
       pnInit();
-      pageReady = true;
+      prepInit();   // rij met Meting Voorbereiden (gridprepare.js)
+      calAutoLoad(() => { pageReady = true; });   // Patient Meten, Kalibreren: eerst de kalibratie van de SD-kaart
       if (selectedSensorId !== null && selectedCircleIdx !== null) acUpdateCircleInfo(selectedSensorId, selectedCircleIdx);
       updateRecChart();
+      document.body.classList.add("sg-ready");
     };
     // applyUserMode, enforceUserMode en unsavedText staan in gridusermode.js.
     // Een link in de navigatiebalk (ook het gebruikersmenu) met niet-opgeslagen data: eerst vragen
@@ -680,10 +683,7 @@ namespace crt
         s.offsets = [...s.lastValues];
         setRawOffset(true);
         if (typeof recInvalidateRange === "function") recInvalidateRange();
-        residualCollecting = true;
-        residualSensorId = id;
-        residualStartTime = Date.now();
-        residualSamples = [];
+        residual[id] = {start: Date.now(), samples: []};
       }
     }
 
@@ -1206,31 +1206,19 @@ namespace crt
           recFrames.push(filtered);
           recUpdateInfo();
         }
-        if (residualCollecting && residualSensorId !== null) {
-          const s = sensors[residualSensorId];
+        Object.keys(residual).forEach(rid => {
+          const r = residual[rid], s = sensors[rid];
           if (s.lastValues.length > 0 && s.offsets) {
             let sum = 0;
-            for (let i = 0; i < s.lastValues.length; i++) {
-              sum += s.lastValues[i] - (s.offsets[i] || 0);
-            }
-            residualSamples.push(sum);
+            for (let i = 0; i < s.lastValues.length; i++) sum += s.lastValues[i] - (s.offsets[i] || 0);
+            r.samples.push(sum);
           }
-          if (Date.now() - residualStartTime >= 1000) {
-            residualCollecting = false;
-            const rs = sensors[residualSensorId];
-            if (residualSamples.length > 0) {
-              let total = 0;
-              for (const v of residualSamples) total += v;
-              rs.avResidualNoiseSum = total / residualSamples.length;
-            } else {
-              rs.avResidualNoiseSum = 0;
-            }
-            setCookie("gvResNoise" + residualSensorId, rs.avResidualNoiseSum, 365);
-            if (selectedSensorId === residualSensorId) {
-              document.getElementById("fldResNoise").value = rs.avResidualNoiseSum.toFixed(1);
-            }
-          }
-        }
+          if (Date.now() - r.start < 1000) return;
+          delete residual[rid];
+          s.avResidualNoiseSum = r.samples.length > 0 ? r.samples.reduce((a, b) => a + b, 0) / r.samples.length : 0;
+          setCookie("gvResNoise" + rid, s.avResidualNoiseSum, 365);
+          if (String(selectedSensorId) === rid) document.getElementById("fldResNoise").value = s.avResidualNoiseSum.toFixed(1);
+        });
       } catch (e) {
       }
       statusEl.textContent = "Laatste update: " + new Date().toLocaleTimeString();
