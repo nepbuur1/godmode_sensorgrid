@@ -161,11 +161,11 @@ namespace crt
 			return s;
 		}
 
-		// Where a logged-in user lands: Admin and Onderzoeker go to the Grid View, a Gebruiker to the
-		// Home page with its choices (crt_HomeHtml.h).
+		// Where a logged-in user lands: an Admin goes to the Grid View, an Onderzoeker or Gebruiker to
+		// the Home page with its choices (crt_HomeHtml.h).
 		const char* landingPage(Session* s)
 		{
-			return store.role(s->idx) >= Role::Onderzoeker ? "/grid" : "/";
+			return store.role(s->idx) >= Role::Admin ? "/grid" : "/";
 		}
 
 		void servePage(const char* html, Role minRole)

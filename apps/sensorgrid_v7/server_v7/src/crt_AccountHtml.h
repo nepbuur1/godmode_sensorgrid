@@ -73,35 +73,40 @@ namespace crt
       return PW_RE.test(n) && n === r;
     }
 
-    // Keuzes van een Gebruiker op de Home-pagina; elk opent de Grid View in die gebruikersmodus
+    // Keuzes van een Gebruiker of Onderzoeker op de Home-pagina; elk opent de Grid View in die gebruikersmodus
     // (/grid?mode=..., zie applyUserMode in de Grid View). De laatste keuze wordt onthouden.
+    // minRole: alleen vanaf die rol (Kalibreren: Onderzoeker). base: de pagina is gelijk aan die
+    // modus, op enkele verschillen na (Kalibreren = Patient Meten met Herkalibreer druksensoren).
     const USER_MODES = [
       {mode: 'meten', nav: 'Patient Meten', home: 'Patient Meten'},
       {mode: 'bekijken', nav: 'Meting Bekijken', home: 'Meting Bekijken'},
-      {mode: 'snapshots', nav: 'Snapshots Bekijken', home: 'Snapshots bekijken'}
+      {mode: 'snapshots', nav: 'Snapshots Bekijken', home: 'Snapshots bekijken'},
+      {mode: 'kalibreren', nav: 'Kalibreren', home: 'Kalibreren', base: 'meten', minRole: 1}
     ];
-    function accIsUserMode(m) { return USER_MODES.some(u => u.mode === m); }
-    // Gebruikersmodus uit ?mode=, anders de laatst gekozen (localStorage); null als er geen is.
-    function accUserMode() {
+    function accModes(role) { return USER_MODES.filter(u => role >= (u.minRole || 0)); }
+    function accIsUserMode(m, role) { return accModes(role).some(u => u.mode === m); }
+    // Gebruikersmodus voor deze rol uit ?mode=, anders de laatst gekozen (localStorage); null als
+    // er geen is.
+    function accUserMode(role) {
       const p = new URLSearchParams(location.search).get('mode');
-      if (accIsUserMode(p)) {
+      if (accIsUserMode(p, role)) {
         try { localStorage.setItem('sgUserMode', p); } catch (e) {}
         return p;
       }
-      try { const s = localStorage.getItem('sgUserMode'); if (accIsUserMode(s)) return s; } catch (e) {}
+      try { const s = localStorage.getItem('sgUserMode'); if (accIsUserMode(s, role)) return s; } catch (e) {}
       return null;
     }
-    // Na het inloggen: Admin en Onderzoeker naar de Grid View, een Gebruiker naar Home.
-    function accLandingPage(role) { return role >= 1 ? '/grid' : '/'; }
-    // Links in <span id="navLinks">: Home, plus Grid View (Admin, Onderzoeker) of de drie keuzes
-    // (Gebruiker). De link van de huidige pagina (<body data-page="home|grid">) is wit.
+    // Na het inloggen: een Admin naar de Grid View, een Onderzoeker of Gebruiker naar Home.
+    function accLandingPage(role) { return role >= 2 ? '/grid' : '/'; }
+    // Links in <span id="navLinks">: Home, plus Grid View (Admin) of de drie keuzes
+    // (Onderzoeker, Gebruiker). De link van de huidige pagina (<body data-page="home|grid">) is wit.
     function navRender(me) {
       const host = document.getElementById('navLinks');
       if (!host || !me) return;
-      const links = [['/', 'Home']].concat(me.role >= 1 ? [['/grid', 'Grid View']]
-        : USER_MODES.map(u => ['/grid?mode=' + u.mode, u.nav]));
+      const links = [['/', 'Home']].concat(me.role >= 2 ? [['/grid', 'Grid View']]
+        : accModes(me.role).map(u => ['/grid?mode=' + u.mode, u.nav]));
       const page = document.body.dataset.page;
-      const current = page === 'home' ? '/' : page !== 'grid' ? null : me.role >= 1 ? '/grid' : '/grid?mode=' + accUserMode();
+      const current = page === 'home' ? '/' : page !== 'grid' ? null : me.role >= 2 ? '/grid' : '/grid?mode=' + accUserMode(me.role);
       host.innerHTML = links.map(([href, text]) => {
         const active = href === current;
         return '<a href="' + href + '"' + (active ? ' class="nav-active"' : '') + '>' + text + '</a>';

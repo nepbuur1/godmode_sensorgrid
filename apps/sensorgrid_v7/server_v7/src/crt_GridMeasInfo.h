@@ -39,8 +39,9 @@ namespace crt
       if (info.type === 'calibration') return 'kalibratie_';
       return 'andere_';
     }
-    // Een Gebruiker heeft geen Download: na Stop volgt bij hem de Opslaan-dialoog.
-    function miStopTarget() { return userRole === 0 ? 'sd' : 'pc'; }
+    // In Patient Meten (Gebruiker, Onderzoeker) volgt na Stop de Opslaan-dialoog, bij een Admin de
+    // Download-dialoog.
+    function miStopTarget() { return userMode ? 'sd' : 'pc'; }
 
     // Naam van de upload, zonder een " (1)" die de browser eerder aan een dubbele naam toevoegde en
     // zonder _org (dat hoort alleen bij het origineel); de browser nummert zelf opnieuw als de naam
@@ -75,17 +76,21 @@ namespace crt
       document.getElementById('btnSnapInfo').style.display = MI_SNAP.info ? '' : 'none';
     }
 
-    function miSave(m, info) {
-      m.info = info;
-      const blob = new Blob([JSON.stringify(m.data(info))], {type: 'application/json'});
-      const url = URL.createObjectURL(blob);
+    // Laat de browser json als bestand name downloaden.
+    function miDownloadText(json, name) {
+      const url = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
       const a = document.createElement('a');
       a.href = url;
-      a.download = m.source ? miUploadName(m.source) : m.fileName(info);
-      if (!m.orgDone) a.download = a.download.replace(/\.json$/, '_org.json');
-      m.orgDone = true;
+      a.download = name;
       a.click();
       URL.revokeObjectURL(url);
+    }
+    function miSave(m, info) {
+      m.info = info;
+      let name = m.source ? miUploadName(m.source) : m.fileName(info);
+      if (!m.orgDone) name = name.replace(/\.json$/, '_org.json');
+      m.orgDone = true;
+      miDownloadText(JSON.stringify(m.data(info)), name);
       m.downloaded = true;
       miUpdateInfoButtons();
       flashPopup(m.anchor, 'download completed', 1000);
@@ -144,14 +149,20 @@ namespace crt
       return b;
     }
 
-    // Na Stop van een opname: de dialoog voor Download (bij een Gebruiker: Opslaan), als de
+    // Na Stop van een opname: de dialoog voor Download (in Patient Meten: Opslaan), als de
     // recording daar nog niet heen is.
+    // Niet op de pagina Kalibreren: daar wordt meestal eerst geherkalibreerd; de vragen van
+    // recordAsk en leaveAsk (gridusermode.js) bewaken er het opslaan.
     function miAfterStop() {
-      if (recFrames.length === 0) return;
+      if (recFrames.length === 0 || umPage === 'kalibreren') return;
       const target = miStopTarget();
       if (target === 'sd' ? !MI_REC.sdName : !MI_REC.downloaded) miAskRecKind(target);
     }
+    // Gebruiker en Onderzoeker (userMode): een recording is bij hen altijd een patient-meting, dus
+    // zonder de vraag naar de soort meteen de dialoog voor een patient-meting. Op de pagina
+    // Kalibreren (Onderzoeker) is het altijd een kalibratiemeting.
     function miAskRecKind(target) {
+      if (userMode) { miDownloadDialog(MI_REC, umPage === 'kalibreren' ? 'calibration' : 'patient', target); return; }
       const box = miOpen(target === 'sd' ? MI_REC.saveTitle : MI_REC.title);
       box.appendChild(miEl('p', '', 'Wat voor recording is dit?'));
       const col = box.appendChild(miEl('div', 'mi-choices'));
@@ -240,7 +251,7 @@ namespace crt
       const box = miOpen('Weet u het zeker?');
       box.appendChild(miEl('p', '', 'Een ' + (isRec ? 'recording' : 'snapshots') + '-' + verb + ' verwijdert ' +
         (isRec ? 'de huidige serie snapshots.' : 'de huidige recording.') +
-        (other.downloaded || other.sdName ? '' : userRole === 0 ? ' Die is nog niet opgeslagen.' : ' Die is nog niet gedownload.')));
+        (other.downloaded || other.sdName ? '' : userMode ? ' Die is nog niet opgeslagen.' : ' Die is nog niet gedownload.')));
       const row = box.appendChild(miEl('div', 'mi-buttons'));
       miButton(row, 'Ja', () => { miClose(); then(); });
       miButton(row, 'Afbreken', miClose);

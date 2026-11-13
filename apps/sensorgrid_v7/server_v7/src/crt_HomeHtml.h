@@ -1,6 +1,6 @@
 // by Marius Versteegen, 2026
-// Home page of server_v7 (/): after login. Admin and Onderzoeker see who is logged in and a button
-// to the Grid View; a Gebruiker chooses what to do, which opens the Grid View in that user mode.
+// Home page of server_v7 (/): after login. An Admin sees who is logged in and a button to the Grid
+// View; an Onderzoeker or Gebruiker chooses what to do, which opens the Grid View in that user mode.
 // (The former home page "Sensormetingen" is now at /test.)
 
 #pragma once
@@ -37,12 +37,12 @@ namespace crt
     window.accPage = function(me) {
       if (!me || me.mustChange) { location.href = '/login'; return; }
       const p = document.getElementById('homePanel');
-      if (me.role >= 1) {
-        p.innerHTML = '<p>U bent ingelogd als ' + (me.role >= 2 ? 'admin' : 'onderzoeker') + '.</p>' +
+      if (me.role >= 2) {
+        p.innerHTML = '<p>U bent ingelogd als admin.</p>' +
           '<a class="btn" href="/grid">Open Grid View</a>';
       } else {
         p.innerHTML = '<p>Wat wilt u doen?</p>' +
-          USER_MODES.map(u => '<a class="btn" href="/grid?mode=' + u.mode + '">' + u.home + '</a>').join('');
+          accModes(me.role).map(u => '<a class="btn" href="/grid?mode=' + u.mode + '">' + u.home + '</a>').join('');
       }
     };
   </script>

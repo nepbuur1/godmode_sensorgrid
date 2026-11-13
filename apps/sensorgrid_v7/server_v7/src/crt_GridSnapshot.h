@@ -46,6 +46,31 @@ namespace crt
       })});
     }
 
+    // Notitie per snapshot: frame.note (een string; ontbreekt als er geen notitie is), gaat dus mee
+    // in het bestand. Het veld onder de knoppen hoort tijdens een replay bij de getoonde snapshot,
+    // anders bij de laatst gemaakte; zonder snapshots is het grijs. In Snapshots bekijken alleen lezen.
+    function snapNoteFrame() {
+      if (snapFrames.length === 0) return null;
+      return snapFrames[snapReplaying ? Math.min(snapIdx, snapFrames.length - 1) : snapFrames.length - 1];
+    }
+    function snapNoteSync() {
+      const fld = document.getElementById('snapNote');
+      const f = snapNoteFrame();
+      const ro = (userMode === 'snapshots');
+      document.getElementById('snapNoteLbl').textContent = snapReplaying ? 'Notitie bij deze snapshot:' : 'Notitie bij laatste snapshot:';
+      fld.disabled = !f;
+      fld.readOnly = ro;
+      fld.placeholder = !f ? (ro ? '' : 'Maak eerst een snapshot') : ro ? '(geen notitie)' : 'Optionele notitie bij deze snapshot';
+      const v = (f && typeof f.note === 'string') ? f.note : '';
+      if (fld.value !== v) fld.value = v;
+    }
+    function snapNoteInput(v) {
+      const f = snapNoteFrame();
+      if (!f || userMode === 'snapshots') return;
+      if (v) f.note = v; else delete f.note;
+      miContentChanged(MI_SNAP);
+    }
+
     // Meting bekijken: Snapshot pas als er een recording is geladen (die bepaalt wat er te zien is).
     function snapUpdateSnapshotButton() {
       const b = document.getElementById('btnSnapshot');
@@ -138,6 +163,7 @@ namespace crt
     function snapSliderChange(val) {
       snapIdx = parseInt(val);
       document.getElementById('snapIdxInfo').textContent = 'Index: ' + snapIdx;
+      snapNoteSync();
     }
 
     function snapUpdateUI() {
@@ -152,6 +178,7 @@ namespace crt
       slider.value = snapIdx;
       const showSlider = snapReplaying && snapFrames.length > 3;
       document.getElementById('snapSliderRow').style.display = showSlider ? 'flex' : 'none';
+      snapNoteSync();
     }
 )rawliteral";
 

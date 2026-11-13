@@ -26,6 +26,8 @@
 #include "crt_SdStore.h"
 #include "crt_GridSd.h"
 #include "crt_GridStatus.h"
+#include "crt_GridCalFiles.h"
+#include "crt_GridUserMode.h"
 
 // Define USE_TIMED_DISCOVERY to use time-based discovery (10s window).
 // Undefine to revert to the v5 behaviour of waiting for a fixed sensor count.
@@ -687,6 +689,12 @@ namespace crt
 			});
 			server.on("/gridstatus.js", HTTP_GET, [this]() {
 				server.send(200, "application/javascript", GRID_STATUS_JS);
+			});
+			server.on("/gridcalfiles.js", HTTP_GET, [this]() {
+				server.send(200, "application/javascript", GRID_CALFILES_JS);
+			});
+			server.on("/gridusermode.js", HTTP_GET, [this]() {
+				server.send(200, "application/javascript", GRID_USERMODE_JS);
 			});
 			server.on("/api/sensors", HTTP_GET, [this]() {
 				handleApiSensors();

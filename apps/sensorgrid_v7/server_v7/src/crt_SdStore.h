@@ -16,12 +16,15 @@ namespace crt
 	//   kalibraties/            recording_kalibratie_<stamp>_org.json
 	//   patientmetingen/<id>/   recording_<id>_<stamp>_org.json, snapshots_<id>_<stamp>_org.json
 	//   snapshots_andere/       snapshots_andere_<stamp>_org.json (snapshots that are no patient measurement)
-	//   current_state/          reserved (not used yet)
+	//   current_state/          loadCellKalibratie.json, sensorgridKalibratie.json: the current calibration,
+	//                           Admin only. These two are replaced on every save; the previous version
+	//                           stays next to it as <name>.bak.
 	// <id> may start with the test prefix "zzz-" ("-", so "_" only ever separates the name fields).
-	// <stamp> is YYYY-MM-DDTHH-MM-SS. A file is written once and never replaced: a name that
-	// already exists is refused, so everything on the card is an original (_org).
+	// <stamp> is YYYY-MM-DDTHH-MM-SS. A recording or snapshot file is written once and never replaced:
+	// a name that already exists is refused, so all of them on the card are originals (_org).
 	//
-	// API (all calls need a login; a Gebruiker can list and read patientmetingen only):
+	// API (all calls need a login; a Gebruiker can list and read patientmetingen only, and
+	// current_state is for an Admin only):
 	//   GET  /api/sd/status                     {"ok":true,"mounted":bool}
 	//   GET  /api/sd/list?dir=<folder>          {"ok":true,"files":[{"name":..,"size":..}]}
 	//   GET  /api/sd/file?path=<folder>/<name>  the file itself
@@ -35,7 +38,7 @@ namespace crt
 		static const size_t IO_BUFFER_SIZE = 4096;
 		static const size_t MAX_ID_LENGTH = 40;
 
-		enum class Folder : uint8_t { Invalid, Kalibraties, SnapshotsAndere, Patient };
+		enum class Folder : uint8_t { Invalid, Kalibraties, SnapshotsAndere, Patient, CurrentState };
 
 		WebServer& server;
 		AccountWeb& accounts;
@@ -50,6 +53,7 @@ namespace crt
 		int saveStatus;          // 0 = fine so far, otherwise the HTTP error code
 		String saveError;
 		bool saveSeen;           // the request contained a file part
+		bool saveReplace;        // current_state: an existing file is replaced (and kept as .bak)
 
 		// --- names ---
 
@@ -91,6 +95,7 @@ namespace crt
 		{
 			if (dir == "kalibraties") { part = "kalibratie"; return Folder::Kalibraties; }
 			if (dir == "snapshots_andere") { part = "andere"; return Folder::SnapshotsAndere; }
+			if (dir == "current_state") { part = ""; return Folder::CurrentState; }
 			static const char* PATIENT = "patientmetingen/";
 			if (dir.startsWith(PATIENT))
 			{
@@ -100,10 +105,17 @@ namespace crt
 			return Folder::Invalid;
 		}
 
+		// The files of current_state: fixed names.
+		static bool isCurrentStateName(const String& name)
+		{
+			return name == "loadCellKalibratie.json" || name == "sensorgridKalibratie.json";
+		}
+
 		// A name that may be written into the folder: <word>_<part>_<stamp>_org.json, where
 		// kalibraties only holds recordings and snapshots_andere only snapshots.
 		static bool isWritableName(Folder folder, const String& part, const String& name)
 		{
+			if (folder == Folder::CurrentState) return isCurrentStateName(name);
 			static const char* TAIL = "_org.json";
 			String rest;
 			if (name.startsWith("recording_") && folder != Folder::SnapshotsAndere) rest = name.substring(10);
@@ -172,13 +184,21 @@ namespace crt
 			server.send(code, "application/json", "{\"ok\":false,\"error\":\"" + msg + "\"}");
 		}
 
-		// Logged in, card present and (for a Gebruiker) the folder allowed? Otherwise answers.
+		// May this role use the folder? current_state is for an Admin only; a Gebruiker reads
+		// patientmetingen only (and may write the measurement folders).
+		static bool roleAllowed(int role, Folder folder, bool forWriting)
+		{
+			if (folder == Folder::CurrentState) return role == (int)Role::Admin;
+			return forWriting || role != (int)Role::Gebruiker || folder == Folder::Patient;
+		}
+
+		// Logged in, card present and the folder allowed for this role? Otherwise answers.
 		bool checkAccess(Folder folder, bool forWriting)
 		{
 			int role = accounts.currentRole();
 			if (role < 0) { sendError(401, "Niet ingelogd."); return false; }
 			if (folder == Folder::Invalid) { sendError(400, "Ongeldige map of bestandsnaam."); return false; }
-			if (!forWriting && role == (int)Role::Gebruiker && folder != Folder::Patient)
+			if (!roleAllowed(role, folder, forWriting))
 			{
 				sendError(403, "Geen toegang tot deze map.");
 				return false;
@@ -230,10 +250,13 @@ namespace crt
 			splitPath(server.arg("path"), dir, name);
 			Folder folder = parseFolder(dir, part);
 			if (!isReadableName(name)) folder = Folder::Invalid;
+			if (folder == Folder::CurrentState && !isCurrentStateName(name)) folder = Folder::Invalid;
 			if (!checkAccess(folder, false)) return;
 
 			String path = fullPath(dir + "/" + name);
 			struct stat st;
+			// current_state: a power cut during a save can leave only the previous version (.bak)
+			if (folder == Folder::CurrentState && stat(path.c_str(), &st) != 0) path += ".bak";
 			FILE* f = (stat(path.c_str(), &st) == 0) ? fopen(path.c_str(), "rb") : nullptr;
 			if (f == nullptr) { sendError(404, "Bestand niet gevonden."); return; }
 
@@ -280,19 +303,22 @@ namespace crt
 				String dir, name, part;
 				splitPath(server.arg("path"), dir, name);
 				Folder folder = parseFolder(dir, part);
-				if (accounts.currentRole() < 0) { failSave(401, "Niet ingelogd."); return; }
+				int role = accounts.currentRole();
+				if (role < 0) { failSave(401, "Niet ingelogd."); return; }
 				if (folder == Folder::Invalid || !isWritableName(folder, part, name))
 				{
 					failSave(400, "Ongeldige map of bestandsnaam.");
 					return;
 				}
+				if (!roleAllowed(role, folder, true)) { failSave(403, "Geen toegang tot deze map."); return; }
 				if (!ensureMounted()) { failSave(503, "Geen SD-kaart gevonden."); return; }
 
 				if (folder == Folder::Patient) mkdir(fullPath(dir).c_str(), 0775);
 				saveFinalPath = fullPath(dir + "/" + name);
 				saveTmpPath = saveFinalPath + ".tmp";
+				saveReplace = (folder == Folder::CurrentState);
 				struct stat st;
-				if (stat(saveFinalPath.c_str(), &st) == 0)
+				if (!saveReplace && stat(saveFinalPath.c_str(), &st) == 0)
 				{
 					failSave(409, "Dit bestand staat al op de SD-kaart; opnieuw opslaan wordt niet ondersteund.");
 					return;
@@ -315,7 +341,26 @@ namespace crt
 				bool closed = (fclose(saveFile) == 0);
 				saveFile = nullptr;
 				if (!closed) { remove(saveTmpPath.c_str()); failSave(500, "Schrijven op de SD-kaart mislukt."); return; }
-				if (rename(saveTmpPath.c_str(), saveFinalPath.c_str()) != 0)
+				if (saveReplace)
+				{
+					// FAT cannot rename onto an existing file: the current version becomes .bak first
+					// (and stays there as the previous version).
+					String bak = saveFinalPath + ".bak";
+					struct stat st;
+					if (stat(saveFinalPath.c_str(), &st) == 0)
+					{
+						remove(bak.c_str());
+						rename(saveFinalPath.c_str(), bak.c_str());
+					}
+					if (rename(saveTmpPath.c_str(), saveFinalPath.c_str()) != 0)
+					{
+						rename(bak.c_str(), saveFinalPath.c_str());
+						remove(saveTmpPath.c_str());
+						failSave(500, "Schrijven op de SD-kaart mislukt.");
+						return;
+					}
+				}
+				else if (rename(saveTmpPath.c_str(), saveFinalPath.c_str()) != 0)
 				{
 					remove(saveTmpPath.c_str());
 					failSave(409, "Dit bestand staat al op de SD-kaart; opnieuw opslaan wordt niet ondersteund.");
@@ -344,7 +389,7 @@ namespace crt
 			: server(webServer), accounts(accountWeb),
 			  card(pinCs, pinMosi, pinMiso, pinSclk, freqKhz),
 			  lastMountTryMs(0), mountTried(false),
-			  saveFile(nullptr), saveStatus(0), saveSeen(false)
+			  saveFile(nullptr), saveStatus(0), saveSeen(false), saveReplace(false)
 		{
 		}
 

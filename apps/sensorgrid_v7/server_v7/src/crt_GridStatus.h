@@ -1,16 +1,19 @@
 // by Marius Versteegen, 2026
-// Sensor status bar of the Grid visualization page (Gebruiker, Patient meten): per sensor a
-// circle (sensor grid sends data) and a square (its loadcell sends data). Served separately.
+// Sensor status bar of the Grid visualization page (Admin, Onderzoeker, Gebruiker in Patient
+// meten): per sensor a circle (sensor grid sends data) and a square (its loadcell sends data).
+// Served separately.
 
 #pragma once
 
 namespace crt
 {
 	const char GRID_STATUS_JS[] = R"rawliteral(
-    // gridstatus.js - statusbalk "Sensor 1..4" onder de snapshotbalk. Alleen zichtbaar voor een
-    // Gebruiker in Patient meten (grid.css: body.um-meten). Per sensor een cirkel (de sensorgrid
-    // stuurt metingen) en rechts daarvan een vierkant (de loadcell stuurt metingen): groen of rood.
-    // fetchAll() (grid.html) geeft elke live meting door via ssUpdate().
+    // gridstatus.js - statusbalk "Sensor 1..4" onder de snapshotbalk. Zichtbaar voor Admin,
+    // Onderzoeker en een Gebruiker in Patient meten (verborgen in Meting bekijken en Snapshots
+    // bekijken). Per sensor een cirkel (de sensorgrid stuurt metingen) en rechts daarvan een
+    // vierkant (de loadcell stuurt metingen): groen of rood. fetchAll() (grid.html) geeft elke live
+    // meting door via ssUpdate(); tijdens het afspelen van een recording of snapshots, als er geen
+    // live data wordt opgehaald, haalt ssStatusPoll() zelf eens per seconde de status op.
 
     // Zo lang mag de laatste meting van een sensor oud zijn (ageMs van /api/allmeasurements) om nog
     // als "stuurt data" te gelden. De server pollt de sensoren om de beurt; een sensor die niet
@@ -20,8 +23,12 @@ namespace crt
     // SD-kaart) staat alles op rood.
     const SS_MAX_FETCH_AGE_MS = 3000;
 
+    // Zonder live data (afspelen) haalt de balk zelf de status op, zo vaak:
+    const SS_STATUS_POLL_MS = 1000;
+
     let ssLast = null;     // laatste /api/allmeasurements-antwoord
     let ssLastMs = 0;      // tijdstip daarvan (Date.now())
+    let ssPolling = false; // ssStatusPoll() wacht op een antwoord
 
     function ssBuild() {
       const bar = document.getElementById('sensorStatusBar');
@@ -66,6 +73,21 @@ namespace crt
       });
     }
 
+    // Alleen als de live-lus niets ophaalt (afspelen, snapshot replay) en de balk zichtbaar is.
+    // De metingen zelf worden hier niet getoond, alleen de status.
+    async function ssStatusPoll() {
+      if (ssPolling || !pageReady || userMode === 'bekijken' || userMode === 'snapshots') return;
+      // de live-lus levert al (elke 100 ms); de halve periode, want ssLastMs ligt net na de vorige tik
+      if (Date.now() - ssLastMs < SS_STATUS_POLL_MS / 2) return;
+      ssPolling = true;
+      try {
+        const res = await fetch('/api/allmeasurements');
+        if (res.ok) ssUpdate(await res.json());
+      } catch (e) {
+      }
+      ssPolling = false;
+    }
+
     function ssShowHelp() {
       const box = miOpen('Uitleg statusbalk');
       box.appendChild(miEl('p', '', 'Onder elk sensorlabel staan een cirkel en een vierkant.'));
@@ -80,6 +102,7 @@ namespace crt
 
     document.addEventListener('DOMContentLoaded', ssBuild);
     setInterval(ssRefresh, 500);   // ook rood worden als er geen antwoorden meer komen
+    setInterval(ssStatusPoll, SS_STATUS_POLL_MS);
 )rawliteral";
 
 } // end namespace crt

@@ -1503,3 +1503,150 @@ to COM5.
   fails in 4 checks. Server flashed on COM5; it boots, but the SD card did not mount this time
   ("send_if_cond returned 0x108", card did not respond) with unchanged SD code and config, so probably the card or
   its 5V/wiring.
+
+### Sensor status bar also for Admin and Onderzoeker (2026-11-12)
+- The bar is now visible for Admin and Onderzoeker too (and still for a Gebruiker in Patient Meten). It is shown by
+  default and hidden with `hide-bekijken hide-snapshots`; the `body.um-meten` rule is gone.
+- Admin and Onderzoeker often play recordings back, and then the page fetches no live data, so the bar would turn
+  red after 3 s. `ssStatusPoll()` therefore fetches `/api/allmeasurements` once per second whenever the live loop
+  has not delivered for half a second, only to update the bar. (A first version compared with the full second and
+  so fetched only every 2 s, because the time of the last answer lies just after the previous timer tick.)
+- Verified in headless Edge: 148 checks (roles 0/1/2 in all three modes, twice): visibility per role and mode,
+  colours, ~1 call per second during playback, a sensor stopping and the server going away during playback, back
+  to live; no polling while the bar is hidden. The leave-page test still passes (25). Server flashed on COM5; it
+  boots and the SD card mounts again ("SD card CBADS mounted, 15115 MB").
+
+### Calibration files and calibration timestamps (2026-11-12)
+- Decision of the user: no current_state.json, but separate files in current_state/ on the SD card:
+  loadCellKalibratie.json, sensorgridKalibratie.json and perhaps later weergaveInstellingen.json.
+- Timestamps: every Tare and Calibrate stores its time per loadcell (`lcCalAt`, cookie `lcCalAt<id>`); a
+  recalibration stores its time per sensor array (`calAt`, localStorage `gvCalAt<id>`), only for the modules in
+  which at least one circle was updated. Both travel in the meta (`lcCalibratedAt`, `calibratedAt`), so recordings,
+  snapshots and Download Meta carry them; loading an older file without them makes the time unknown (null).
+- Admin: eight buttons left of Upload Meta / Download Meta (new `crt_GridCalFiles.h`, /gridcalfiles.js): Upload /
+  Download (pc) and Laden / Opslaan (SD card) for LoadcellKalibratie and for SensorgridKalibratie. A file has the
+  field names of the meta and is applied with applyMetaState, limited to the fields of its own kind. The sensor
+  grid file also holds the manual calibration (SumCap, IndivCap), so it is the complete calibration of the arrays.
+  Opslaan asks first and shows what is written; Upload / Laden show afterwards what now applies, with timestamps.
+- Layout: the four groups did not fit next to each other within the 1200 px page, so they are a 2 x 2 grid (left
+  pc, right SD card; loadcell above, sensor grid below). `.controls` now wraps instead of squeezing its fieldsets.
+- Server (`crt_SdStore.h`): folder current_state with exactly these two names, Admin only for reading and
+  writing. A save replaces the file via .tmp; the old version becomes <name>.bak (FAT cannot rename onto an
+  existing file), and a read falls back to .bak when the file itself is missing.
+- GRID_HTML grew to 64,957 bytes (limit ~67 KB).
+- Verified in headless Edge: 37 checks (buttons Admin only; Tare / Calibrate / recalibration timestamps, also that
+  a module without an updated circle keeps its time; file contents; download names; Opslaan with confirmation;
+  Laden restores values and timestamps; wrong files refused; a loadcell file cannot touch other settings; no file
+  on the card; older meta), plus the leave-page (25) and status bar (52) tests. On the device: /grid is served
+  completely (64,957 bytes), /gridcalfiles.js equals the source, and /api/sd/file and /api/sd/save on
+  current_state answer 401 without a login. Not verified on the device: Opslaan and Laden while logged in as
+  Admin (no password here), so also not the .bak handling on the real card.
+
+### Onderzoeker works in the three user modes (2026-11-12)
+- Request of the user, to prevent mistakes: an Onderzoeker no longer has the Grid View, but the same three pages
+  as a Gebruiker (Patient Meten, Meting Bekijken, Snapshots Bekijken). Only an Admin keeps the full Grid View.
+- Navigation: after login an Onderzoeker lands on Home (server `landingPage` and `accLandingPage`), Home shows the
+  three choices, the navigation bar the three modes.
+- Snapshots Bekijken: identical to a Gebruiker. Meting Bekijken: also Sensor Value and Kleurnormalisatie, freely
+  chosen (not forced to Norm AutoCal / MaxFixed). Patient Meten: Sensor Value, Kleurnormalisatie and Display, the
+  sensor widgets with live data, and Download next to Opslaan in the record panel.
+- Mechanism: elements that an Onderzoeker sees in a mode carry `oz-meten` / `oz-bekijken`; `applyUserMode`
+  removes their hide classes for role 1.
+- Recording dialogs for Gebruiker and Onderzoeker: the question "Wat voor recording is dit?" is gone; Opslaan,
+  Download and the dialog after Stop open the patient dialog at once. After Stop an Onderzoeker gets the Opslaan
+  dialog (was Download). Laden offers only patient measurements, as for a Gebruiker.
+- My own choices where the request left room: (1) in Onderzoeker Patient Meten the selected sensor panel (Remove
+  Offset, kalibratie_check, Enable Sensor) and the loadcell Tare / Calibrate are available, the circle panel is
+  not; (2) the snapshot question "Is dit een patient-meting?" is unchanged; (3) snapshot Download stays hidden in
+  the modes; (4) while Sensor Value / Kleurnormalisatie are forced they are no longer written to the cookies
+  (`umForced`), so the Onderzoeker's own choice survives a visit to Snapshots Bekijken.
+- Consequences: an Onderzoeker no longer has Upload (pc), Herkalibreer druksensoren, calibration recordings,
+  Snapshot Replay, or Laden + Download of an existing file.
+- `applyUserMode`, `enforceUserMode` and `unsavedText` moved to the new `crt_GridUserMode.h` (/gridusermode.js);
+  GRID_HTML went from 64,957 to 62,794 bytes.
+- Verified in headless Edge: new test (170 checks: roles 0/1/2 in every mode; visibility, forced or free display
+  settings, dialogs, saving as patient measurement; the visibility of every element in Snapshots Bekijken is the
+  same for Gebruiker and Onderzoeker), plus the leave-page, status bar and calibration file tests. On the
+  device (COM5): /grid complete (62,794 bytes), /gridusermode.js, /gridmeasinfo.js, /gridsd.js, /grid.css and
+  /account.js equal the source, Home has the new script. Not verified on the device: the pages while logged in
+  as Onderzoeker (no password here).
+
+### Snapshot notes, Panels, page Kalibreren, Onderzoeker downloads on Opslaan (2026-11-13)
+- Note per snapshot: a text field as the last row of the snapshot panel (`snapNoteSync` / `snapNoteInput`,
+  gridsnapshot.js). Grayed without snapshots; bound to the last snapshot while taking them, to the shown snapshot
+  during a replay (Admin, editable) and read-only in Snapshots Bekijken. Stored as `note` in the frame, so it is
+  in every saved or downloaded file. A changed note makes the series unsaved again. Also in Meting Bekijken (not
+  named in the request, but snapshots are taken and saved there too).
+- Onderzoeker: Download in the record panel hidden again; Upload Meta / Download Meta hidden (`hide-oz`, body
+  class `is-oz`). Opslaan of a recording or of snapshots also downloads the same file under the same name
+  (`sdSave`, `miDownloadText`). The download starts at the click, so also when the SD card then fails; the
+  message says so. A Gebruiker still has Upload Meta / Download Meta in Patient Meten.
+- New page Kalibreren for an Onderzoeker (`USER_MODES` entry with `base: 'meten'` and `minRole: 1`): Patient
+  Meten plus Herkalibreer druksensoren. My own choice: a recording is saved there as a calibration recording
+  (folder kalibraties, no patient-ID), because asking for a patient there makes no sense. `accUserMode(role)`
+  now checks the mode against the role, so a Gebruiker cannot open it.
+- Panels checkboxes next to Display (`pnInit`, `pnChange`, body classes no-rec / no-snap / no-ss / no-sv):
+  Admin Recording, Snapshots, Stoplichten, Sensor View; Onderzoeker in Patient Meten and Kalibreren the last
+  three; Gebruiker in Patient Meten Snapshots and Stoplichten; Meting Bekijken (both) Snapshots only. Default
+  checked; my own choice: remembered per browser in localStorage, and only applied to checkboxes the page has.
+- Admin layout: the controls no longer fit on one line, so Upload Meta / Download Meta moved below the
+  calibration file buttons (right-aligned row).
+- GRID_HTML is 63,716 bytes.
+- Verified in headless Edge: new test (187 checks over roles 0/1/2 and the pages meten, bekijken, snapshots,
+  kalibreren: checkboxes per role and page, hiding and remembering, notes in every mode and in the saved file,
+  Kalibreren, automatic download with identical content, failing SD card), and the earlier tests (170, 27, 38,
+  37). A Gebruiker with ?mode=kalibreren is sent to Home. On the device (COM5): /grid complete (63,716 bytes);
+  gridusermode.js, gridsnapshot.js, gridmeasinfo.js, gridsd.js, grid.css and account.js equal the source. Not
+  verified on the device: the pages while logged in, a real download next to a real SD save, and Herkalibreer
+  on the page Kalibreren with a real calibration recording.
+
+### Kalibreren: no dialog after Stop, warnings instead; Meta buttons Admin only (2026-11-13)
+- Page Kalibreren: Stop no longer opens the Opslaan dialog (`miAfterStop`). Instead: Record while the current
+  recording is not recalibrated or not saved asks first ("Nieuwe recording", `recordAsk`, called from
+  `recRecord`), and leaving the page shows "Pagina verlaten" with the lines that apply, "Weet u het zeker?" and
+  Ja / Nee, blijf op deze pagina (`leaveAsk`). Lines: not recalibrated with this recording (only when a
+  staircase was found and Herkalibreer was not run on it), recording not saved, snapshots not saved (my
+  addition, so the existing protection of snapshots stays). The other pages keep their dialogs.
+- The leave dialog moved from grid.html to gridusermode.js; GRID_HTML is 63,420 bytes.
+- Upload Meta / Download Meta are now for an Admin only (`admin-only`); `hide-oz` / `is-oz` are gone again.
+- Verified in headless Edge: new test (38 checks; the staircase and the recalibration are simulated by setting
+  acPreview / acLastRun, a real staircase needs a real recording), plus the earlier tests (170, 27, 38, 37, 188).
+  On the device (COM5): /grid complete (63,420 bytes); gridusermode.js, gridmeasinfo.js, gridrecplay.js and
+  grid.css equal the source. Not verified on the device: the dialogs while logged in as Onderzoeker.
+
+### Panels checkbox "Kalibratie / Meta" for the Admin (2026-11-13)
+- Extra Admin checkbox in Panels (`pnCal`, body class `no-cal`): shows or hides the eight calibration file
+  buttons and Upload Meta / Download Meta. Default checked, remembered like the other Panels checkboxes.
+- GRID_HTML is 63,584 bytes. Verified in headless Edge (Panels test, 192 checks) and on the device (COM5):
+  /grid complete, grid.css and gridusermode.js equal the source.
+
+### Tooltip on the grayed Herkalibreer button (2026-11-13)
+- Hovering over the grayed button "Herkalibreer druksensoren" shows why it is grayed (`acRecalibWhyNot`,
+  gridautocalibui.js): no recording, still recording, no loadcell in the recording, or no staircase found.
+  A disabled button gets no mouse events, so the button sits in a span that takes the hover
+  (`#btnRecalib:disabled {pointer-events: none}`, `acRecalibTip`) and uses the data-tip tooltip, with its own
+  delay of 0.3 s (`data-tip-ms`). The hide classes of the button moved to that span.
+- Question of the user about Remove Offset, answered from the code: it only affects the Raw display and the
+  manual SumCap / IndivCap calibration; Norm AutoCal and Herkalibreer use the absolute raw value; frames and
+  snapshots are stored raw; only the meta carries the offsets. Documented under the selected sensor panel.
+- Verified in headless Edge with a real mouse hover (tip.js: Admin and Kalibreren, 5 states each), plus the
+  earlier tests (170, 192, 36). On the device (COM5): /grid complete (63,591 bytes), gridautocalibui.js and
+  grid.css equal the source.
+
+### Remove Offset for the Admin only; checkbox "Show Raw with remove offset used" (2026-11-13)
+- Request of the user. The Remove Offset button is `admin-only`. The offset is never used for the other roles:
+  `displayValueForCircle` (gridcircle.js) returns the absolute raw value under Raw unless `rawOffsetShown()`
+  (Admin and the checkbox), also when a loaded file brings offsets in its meta.
+- New Admin fieldset "Specials", left of Sensor Value, with the checkbox "Show Raw with remove offset used"
+  (`setRawOffset`). Unchecked when the page opens, not stored (the offsets are not stored either). Remove Offset
+  checks it.
+- My own choice: the manual calibration of the Admin (Norm SumCap, Norm IndivCap, Capture Sum, Capture Indiv)
+  keeps working with the value minus the offset whatever the checkbox says (`offsettedValues`, `offsetOf`), so
+  a capture and its later use cannot get out of step. The checkbox governs the Raw display only.
+- Admin layout: with Specials the first row is full, so the calibration file buttons are now four groups in one
+  row (was 2 x 2) and stand with Upload Meta / Download Meta on a row of their own below the other controls.
+- GRID_HTML is 64,056 bytes.
+- Verified in headless Edge: new test (46 checks: button and group per role, offsets from memory or from a
+  loaded meta never used for roles 0 and 1, checkbox on/off, Remove Offset checks it, captures and Norm SumCap
+  with the offset, Norm AutoCal without), plus the earlier tests (170, 192, 36, 27, 30, 37). On the device
+  (COM5): /grid complete (64,056 bytes), gridcircle.js and grid.css equal the source.

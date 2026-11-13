@@ -152,29 +152,44 @@ namespace crt
       m.ask('sd');
     }
 
+    // Een Onderzoeker (zonder Download-knop) krijgt hetzelfde bestand ook op zijn pc, onder de naam
+    // van de SD-kaart. Meteen bij de klik (later kan de browser een download tegenhouden), dus ook
+    // als het opslaan op de kaart daarna mislukt: dan is de pc de enige kopie.
     async function sdSave(m, info) {
       const t = sdTarget(m, info);
+      const json = JSON.stringify(m.data(info));
+      const alsoPc = (userRole === ROLE_ONDERZOEKER);
+      if (alsoPc) {
+        miDownloadText(json, t.name);
+        m.info = info;
+        m.downloaded = true;
+        m.orgDone = true;
+        miUpdateInfoButtons();
+      }
       const box = miOpen(m.saveTitle);
       box.appendChild(miEl('p', '', 'Bezig met opslaan op de SD-kaart...'));
       const fd = new FormData();
-      fd.append('file', new Blob([JSON.stringify(m.data(info))], {type: 'application/json'}), t.name);
+      fd.append('file', new Blob([json], {type: 'application/json'}), t.name);
       const r = await sdFetchJson('/api/sd/save?path=' + encodeURIComponent(t.folder + '/' + t.name), {method: 'POST', body: fd});
-      if (!r.ok) { sdMessage('Opslaan mislukt', r.error); return; }
+      if (!r.ok) {
+        sdMessage('Opslaan mislukt', r.error + (alsoPc ? ' Het bestand is wel naar uw pc gedownload (' + t.name + ').' : ''));
+        return;
+      }
       miClose();
       m.info = info;
       m.sdName = t.name;
       miUpdateInfoButtons();
-      flashPopup(m.saveAnchor, 'opgeslagen op de SD-kaart', 1500);
+      flashPopup(m.saveAnchor, alsoPc ? 'opgeslagen op de SD-kaart en gedownload naar uw pc' : 'opgeslagen op de SD-kaart', alsoPc ? 2500 : 1500);
     }
 
-    // Laden-knop. Een Gebruiker laadt alleen patient-metingen: naam+ID plakken, dan de lijst.
-    // Admin en Onderzoeker kiezen eerst de soort.
+    // Laden-knop. Een Gebruiker of Onderzoeker (userMode) laadt alleen patient-metingen: naam+ID
+    // plakken, dan de lijst. Een Admin kiest eerst de soort.
     function miLoadClick(m) {
       miConfirmReplace(m, 'laden', () => sdLoadDialog(m));
     }
     function sdLoadTitle(m) { return m === MI_REC ? 'Recording laden' : 'Snapshots laden'; }
     function sdLoadDialog(m) {
-      if (userRole === 0) { sdLoadPatient(m); return; }
+      if (userMode) { sdLoadPatient(m); return; }
       const box = miOpen(sdLoadTitle(m));
       box.appendChild(miEl('p', '', 'Wat voor ' + m.word + ' wilt u laden?'));
       const col = box.appendChild(miEl('div', 'mi-choices'));

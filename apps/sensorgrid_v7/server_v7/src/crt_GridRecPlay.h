@@ -39,7 +39,9 @@ namespace crt
       return ' \u00b7 kalibratie-opname (' + d + ')';
     }
 
-    function recRecord() {
+    // force: zonder de vraag van de pagina Kalibreren (recordAsk, gridusermode.js).
+    function recRecord(force) {
+      if (!force && recordAsk(() => recRecord(true))) return;
       recFrames = [];
       playIdx = 0;
       recordingTag = null;

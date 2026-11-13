@@ -20,6 +20,8 @@ namespace crt
   <script src="/gridmeasinfo.js"></script>
   <script src="/gridsd.js"></script>
   <script src="/gridstatus.js"></script>
+  <script src="/gridcalfiles.js"></script>
+  <script src="/gridusermode.js"></script>
   <script src="/gridhistogram.js"></script>
   <script src="/gridplot.js"></script>
   <script src="/gridcircle.js"></script>
@@ -36,30 +38,43 @@ namespace crt
   <div class="page">
     <h1 id="pageTitle">Grid View</h1>
     <div class="controls">
-      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots">
+      <fieldset class="ctrl-group admin-only">
+        <legend>Specials</legend>
+        <label data-tip="Aan: Raw toont de ruwe waarde min de offset van Remove Offset. Uit: de ruwe waarde zelf."><input type="checkbox" id="chkRawOffset" onchange="setRawOffset(this.checked)"/> Show Raw with remove offset used</label>
+      </fieldset>
+      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken">
         <legend data-tip="Welke waarde de cirkels tonen: ruwe sensorwaarde of omgerekend naar grammen.">Sensor Value</legend>
         <label data-tip="Ruwe sensorwaarde (0..65535), min de offset als die met Remove Offset is gezet."><input type="radio" name="calMode" value="raw" onchange="setCalMode(this.value)" checked/> Raw</label>
         <label class="admin-only" data-tip="Grammen via de som-kalibratie per sensor (Capture Sum): één schaalfactor voor alle cirkels."><input type="radio" name="calMode" value="sumcap" onchange="setCalMode(this.value)"/> Norm SumCap</label>
         <label class="admin-only" data-tip="Grammen via de handmatige kalibratie per cirkel (tot 3 capture-punten, stuksgewijs lineair)."><input type="radio" name="calMode" value="indivcap" onchange="setCalMode(this.value)"/> Norm IndivCap</label>
         <label id="lblAutoCal" data-tip="Grammen via de automatische kalibratie (Herkalibreer druksensoren). Cirkels zonder kalibratie tonen 0."><input type="radio" name="calMode" value="autocal" onchange="setCalMode(this.value)"/> Norm AutoCal</label>
       </fieldset>
-      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots">
+      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken">
         <legend data-tip="Welk waardebereik op de volle grijs- of kleurschaal wordt afgebeeld.">Kleurnormalisatie</legend>
         <label data-tip="Per sensor van de laagste tot de hoogste waarde in het huidige frame. Laat altijd contrast zien, maar geen absolute niveaus."><input type="radio" name="colorNorm" value="norm" onchange="setColorNorm(this.value)"/> Normalised</label>
         <label data-tip="Van 0 tot een vaste maximumwaarde (slider/veld hieronder). Bij Raw in ruwe eenheden (1..65535), anders in grammen (1..3500)."><input type="radio" name="colorNorm" value="fixed" onchange="setColorNorm(this.value)" checked/> MaxFixed</label>
         <input type="range" id="sldFixedMax" min="1" max="65535" step="1" value="65535" oninput="fixedMaxSliderInput(this.value)"/>
         <label class="fixed-max-field"><input type="text" id="fldFixedMax" value="65535" size="8" onchange="fixedMaxFieldChange(this.value)"/> <span id="fixedMaxUnit">raw</span></label>
       </fieldset>
-      <fieldset class="ctrl-group hide-meten">
+      <fieldset class="ctrl-group hide-meten oz-meten">
         <legend data-tip="Hoe een waarde in de cirkels en het 3D-oppervlak wordt getoond.">Display</legend>
         <label data-tip="Grijstinten: van middengrijs (laag) naar wit (hoog)."><input type="radio" name="colorized" value="0" onchange="setColorized(false)" checked/> Grays</label>
         <label data-tip="Kleurverloop: grijs, blauw, groen, geel naar rood (hoog)."><input type="radio" name="colorized" value="1" onchange="setColorized(true)"/> Colors</label>
+      </fieldset>
+      <fieldset class="ctrl-group hide-snapshots">
+        <legend data-tip="Welke delen van de pagina zichtbaar zijn.">Panels</legend>
+        <label class="admin-only"><input type="checkbox" id="pnCal" checked onchange="pnChange()"/> Kalibratie / Meta</label>
+        <label class="admin-only"><input type="checkbox" id="pnRec" checked onchange="pnChange()"/> Recording</label>
+        <label><input type="checkbox" id="pnSnap" checked onchange="pnChange()"/> Snapshots</label>
+        <label class="hide-bekijken"><input type="checkbox" id="pnSs" checked onchange="pnChange()"/> Stoplichten</label>
+        <label class="hide-bekijken hide-gebruiker oz-meten"><input type="checkbox" id="pnSv" checked onchange="pnChange()"/> Sensor View</label>
       </fieldset>
       <div class="ctrl-fields admin-only">
         <label>Stats Filter <input type="text" id="fldStatsFilter" value="0.9" size="8" onchange="setCookie('gvStatsFilter',this.value,365)"/></label>
         <label>Value Filter <input type="text" id="fldValueFilter" value="0.5" size="8" onchange="setCookie('gvValueFilter',this.value,365);updateRecChart()"/></label>
       </div>
-      <div class="ctrl-meta hide-bekijken hide-snapshots">
+      <div class="ctrl-calfiles admin-only" id="calFiles"></div>
+      <div class="ctrl-meta admin-only">
         <button class="toggle-btn" id="btnUploadMeta" onclick="document.getElementById('metaFileInput').click()">Upload Meta</button>
         <button class="toggle-btn" id="btnDownloadMeta" onclick="metaDownload()">Download Meta</button>
         <input type="file" id="metaFileInput" accept=".json" style="display:none" onchange="metaUpload(event)"/>
@@ -77,7 +92,7 @@ namespace crt
         <button id="btnRecSave" class="hide-bekijken" onclick="miSaveClick(MI_REC)" disabled title="Opslaan op de SD-kaart">Opslaan</button>
         <button id="btnRecLoad" class="hide-meten" onclick="miLoadClick(MI_REC)" title="Laden van de SD-kaart">Laden</button>
         <input type="file" id="recFileInput" accept=".json" style="display:none" onchange="recUpload(event)"/>
-        <button id="btnRecalib" class="hide-meten hide-bekijken" onclick="acRunRecalibrate()" disabled style="margin-left:1rem;" title="Kalibreer de druksensoren uit de geladen recording (loadcell vooraf: Tare, gewicht erop, Calibrate)">Herkalibreer druksensoren</button>
+        <span class="hide-meten hide-bekijken oz-kalibreren" style="margin-left:1rem;" data-tip-ms="300" onmouseover="acRecalibTip(this)"><button id="btnRecalib" onclick="acRunRecalibrate()" disabled>Herkalibreer druksensoren</button></span>
         <span class="rec-info" id="recInfo">Ready</span>
         <span id="recCircleVal" class="rec-vals" style="display:none;"><span id="recSensorVal"></span><span id="recLcVal"></span></span>
         <span id="recZoomRow" style="display:none;margin-left:auto;align-items:center;gap:0.3rem;">
@@ -130,9 +145,13 @@ namespace crt
       <div class="snapshot-row" id="snapSliderRow" style="display:none;">
         <input type="range" id="snapSlider" min="0" max="0" value="0" style="flex:1;" oninput="snapSliderChange(this.value)"/>
       </div>
+      <div class="snapshot-row">
+        <label for="snapNote" id="snapNoteLbl" class="snap-info">Notitie bij laatste snapshot:</label>
+        <input type="text" id="snapNote" maxlength="200" disabled placeholder="Maak eerst een snapshot" oninput="snapNoteInput(this.value)"/>
+      </div>
     </div>
-    <div class="sensor-status-bar" id="sensorStatusBar"></div>
-    <div class="sensor-layout hide-meten">
+    <div class="sensor-status-bar hide-bekijken hide-snapshots" id="sensorStatusBar"></div>
+    <div class="sensor-layout hide-meten oz-meten">
       <div class="sensor-widget" id="sw1" onclick="onSensorPanelClick(1, event)">
         <h3>Sensor 1</h3>
         <div class="panel-buttons">
@@ -242,8 +261,8 @@ namespace crt
         </div>
       </div>
     </div>
-    <div class="selected-info-panel hide-meten" id="selectedInfoPanel" onclick="onInfoPanelClick(event)">
-      <button class="toggle-btn hide-in-autocal hide-bekijken hide-snapshots" onclick="doRemoveOffset()">Remove Offset</button>
+    <div class="selected-info-panel hide-meten oz-meten" id="selectedInfoPanel" onclick="onInfoPanelClick(event)">
+      <button class="toggle-btn admin-only hide-in-autocal" onclick="doRemoveOffset()">Remove Offset</button>
       <button class="toggle-btn admin-only" onclick="doCapture()">Capture Sum</button>
       <label class="admin-only">maxSumCaptured <input type="text" id="fldSumCap" readonly value="-" size="8"/></label>
       <label class="admin-only">avResidualNoiseSum <input type="text" id="fldResNoise" readonly value="-" size="8"/></label>
@@ -327,6 +346,7 @@ namespace crt
         lcKnownEl: document.getElementById("lcKnown" + id),
         lcTareOffset: 0,
         lcScale: 1,
+        lcCalAt: null,   // ISO-tijd van de laatste Tare of Calibrate (null = onbekend)
         lcVisible: false,
         lcLastRaw: 0,
         lcRawHist: [],
@@ -342,6 +362,7 @@ namespace crt
         pwl: [],
         calVer: [],
         calLog: [],
+        calAt: null,     // ISO-tijd van de laatste herkalibratie die deze module bijwerkte
         enabled: true,
         emaRawValues: null
       };
@@ -363,6 +384,7 @@ namespace crt
         localStorage.setItem("gvPwl" + id, JSON.stringify(s.pwl));
         localStorage.setItem("gvCalVer" + id, JSON.stringify(s.calVer));
         localStorage.setItem("gvCalLog" + id, JSON.stringify(s.calLog));
+        localStorage.setItem("gvCalAt" + id, s.calAt || "");
       } catch (e) {}
     }
 
@@ -372,7 +394,7 @@ namespace crt
     const STATS_FILTER_DEFAULT = 0.9;
     const VALUE_FILTER_DEFAULT = 0.5;
     let isAdmin = false;
-    // Gebruikersmodus van een Gebruiker ('meten' | 'bekijken' | 'snapshots'), anders null.
+    // Gebruikersmodus van een Gebruiker of Onderzoeker ('meten' | 'bekijken' | 'snapshots'); Admin: null.
     // pageReady: de rol is bekend (accPage); pas dan worden live metingen opgehaald, zodat in
     // Meting bekijken en Snapshots bekijken nooit live data op de sensoren verschijnt.
     let userMode = null;
@@ -393,74 +415,27 @@ namespace crt
           recolorAll();
         }
       }
-      if (me && me.role === 0) applyUserMode();
       userRole = me ? me.role : null;
+      if (me && me.role < ROLE_ADMIN) applyUserMode();
+      pnInit();
       pageReady = true;
       if (selectedSensorId !== null && selectedCircleIdx !== null) acUpdateCircleInfo(selectedSensorId, selectedCircleIdx);
       updateRecChart();
     };
-    // Gebruiker: de keuze op de Home-pagina (account.js, USER_MODES) verfijnt wat zichtbaar is, via
-    // body-klasse um-<mode> en de klassen hide-<mode> (grid.css). Zonder keuze: terug naar Home.
-    function applyUserMode() {
-      const mode = accUserMode();
-      if (!mode) { location.replace("/"); return; }
-      userMode = mode;
-      USER_MODES.forEach(u => document.body.classList.toggle("um-" + u.mode, u.mode === mode));
-      // titel van de pagina = de keuze, zoals in de navigatiebalk
-      const label = USER_MODES.find(u => u.mode === mode).nav;
-      document.getElementById("pageTitle").textContent = label;
-      document.title = label;
-      enforceUserMode();
-      recolorAll();
-      snapUpdateSnapshotButton();
-    }
-    // Meting bekijken en Snapshots bekijken: alle sensoren aan, Sensor Value = Norm AutoCal en
-    // Kleurnormalisatie = MaxFixed; in Meting bekijken ook single y-axis aan. Zonder de cookies te
-    // wijzigen. Ook na applyMetaState, want de meta van een geladen bestand zou dit anders overschrijven.
-    function enforceUserMode() {
-      if (userMode !== "bekijken" && userMode !== "snapshots") return;
-      SENSOR_IDS.forEach(id => { sensors[id].enabled = true; });
-      document.getElementById("chkEnableSensor").checked = true;
-      calMode = "autocal";   // zonder kalibratiedata tonen de cirkels 0
-      normalized = false;
-      maxFixed = true;
-      syncCalModeRadios();
-      syncDisplayControls();
-      if (userMode !== "bekijken") return;
-      recSingleY = true;
-      document.getElementById("chkSingleY").checked = true;
-      recShowClipRow();
-    }
-    // Niet-opgeslagen (niet gedownload en niet op de SD-kaart) recording en/of snapshots: in Patient
-    // meten en voor Admin en Onderzoeker beide, in Meting bekijken alleen snapshots, in Snapshots bekijken niets.
-    function unsavedText() {
-      const snap = snapFrames.length > 0 && !MI_SNAP.downloaded && !MI_SNAP.sdName;
-      if (userMode === "bekijken") return snap ? "U heeft nog niet-opgeslagen snapshots." : null;
-      if (userMode !== "meten" && !(userRole >= 1)) return null;
-      const rec = recFrames.length > 0 && !MI_REC.downloaded && !MI_REC.sdName;
-      if (rec && snap) return "U heeft uw laatste recording en snapshots nog niet opgeslagen.";
-      if (rec) return "U heeft uw laatste recording nog niet opgeslagen.";
-      if (snap) return "U heeft uw laatste snapshots nog niet opgeslagen.";
-      return null;
-    }
-    // Een link in de navigatiebalk (ook het gebruikersmenu) met niet-opgeslagen data: eerst vragen.
-    // Na Ja wordt dezelfde link opnieuw geklikt. Verversen of sluiten geeft de vraag van de browser.
+    // applyUserMode, enforceUserMode en unsavedText staan in gridusermode.js.
+    // Een link in de navigatiebalk (ook het gebruikersmenu) met niet-opgeslagen data: eerst vragen
+    // (leaveAsk, gridusermode.js). Na Ja wordt dezelfde link opnieuw geklikt. Verversen of sluiten
+    // geeft de vraag van de browser.
     let leaveConfirmed = false;
     document.querySelector("nav").addEventListener("click", ev => {
       const a = ev.target.closest("a");
       if (!a || leaveConfirmed || a.classList.contains("nav-active")) return;
-      const text = unsavedText();
-      if (!text) return;
+      if (!leaveAsk(() => { leaveConfirmed = true; a.click(); })) return;
       ev.preventDefault();
       ev.stopPropagation();
-      const box = miOpen("Pagina verlaten?");
-      box.appendChild(miEl("p", "", text + " Weet u zeker dat u de pagina wilt verlaten?"));
-      const row = box.appendChild(miEl("div", "mi-buttons"));
-      miButton(row, "Ja", () => { miClose(); leaveConfirmed = true; a.click(); });
-      miButton(row, "Nee, afbreken", miClose);
     }, true);
     window.addEventListener("beforeunload", ev => {
-      if (leaveConfirmed || !unsavedText()) return;
+      if (leaveConfirmed || leaveLines().length === 0) return;
       ev.preventDefault();
       ev.returnValue = "";
     });
@@ -474,11 +449,12 @@ namespace crt
     let fixedMaxGrams = FIXED_MAX_GRAMS_LIMIT;
 
     function saveToggleStates() {
-      setCookie("gvColorNorm", normalized ? "norm" : "fixed", 365);
       setCookie("gvColorized", colorized ? "1" : "0", 365);
-      setCookie("gvCalMode", calMode, 365);
       setCookie("gvFixedMaxRaw", fixedMaxRaw, 365);
       setCookie("gvFixedMaxGrams", fixedMaxGrams, 365);
+      if (umForced) return;   // opgelegd door enforceUserMode: niet bewaren
+      setCookie("gvColorNorm", normalized ? "norm" : "fixed", 365);
+      setCookie("gvCalMode", calMode, 365);
     }
     function fixedMaxIsGrams() {
       return calMode !== "raw";
@@ -650,7 +626,7 @@ namespace crt
       }
       const s = sensors[selectedSensorId];
       if (s.lastValues.length === 0) return;
-      const displayValues = getDisplayValues(s, selectedSensorId);
+      const displayValues = offsettedValues(s);
       let sum = 0;
       for (const v of displayValues) sum += v;
       s.maxSumCaptured = sum;
@@ -702,6 +678,7 @@ namespace crt
       const s = sensors[id];
       if (s.lastValues.length > 0) {
         s.offsets = [...s.lastValues];
+        setRawOffset(true);
         if (typeof recInvalidateRange === "function") recInvalidateRange();
         residualCollecting = true;
         residualSensorId = id;
@@ -783,7 +760,8 @@ namespace crt
       const s = sensors[selectedSensorId];
       if (s.filteredValues === null || selectedCircleIdx >= s.filteredValues.length) return;
       ensureIndivCaps(s, s.cells.length);
-      const circleValue = s.filteredValues[selectedCircleIdx];
+      // altijd de waarde min de offset, ook als Raw die nu zonder offset toont
+      const circleValue = s.filteredValues[selectedCircleIdx] - (rawOffsetShown() ? 0 : offsetOf(s, selectedCircleIdx));
       const calGrams = parseFloat(document.getElementById("ciCalGrams" + tupleIdx).value) || 0;
       s.indivCaps[selectedCircleIdx][tupleIdx] = {cap: circleValue, grams: calGrams};
       if (typeof recInvalidateRange === "function") recInvalidateRange();
@@ -810,7 +788,7 @@ namespace crt
     }
 
     // Uitleg bij elementen met data-tip: verschijnt pas na 1,5 s stilhangen met de muis
-    // (de browser-title laat zich niet vertragen, vandaar een eigen tooltip).
+    // (de browser-title laat zich niet vertragen, vandaar een eigen tooltip); data-tip-ms = eigen wachttijd.
     const TIP_DELAY_MS = 1500;
     (function initTips() {
       const box = document.getElementById("tipBox");
@@ -833,7 +811,7 @@ namespace crt
           box.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 284)) + "px";
           box.style.top = (r.bottom + 4) + "px";
           box.classList.add("visible");
-        }, TIP_DELAY_MS);
+        }, el.dataset.tipMs || TIP_DELAY_MS);
       });
       document.addEventListener("mousedown", hide);
       document.addEventListener("scroll", hide, true);
@@ -897,6 +875,7 @@ namespace crt
       if (savedTare !== null) s.lcTareOffset = parseFloat(savedTare) || 0;
       if (savedScale !== null) s.lcScale = parseFloat(savedScale) || 1;
       if (savedKnown !== null) s.lcKnownEl.value = savedKnown;
+      s.lcCalAt = getCookie("lcCalAt" + id) || null;
     });
 
     (function restoreSettings() {
@@ -920,6 +899,7 @@ namespace crt
           const pw = localStorage.getItem("gvPwl" + id); if (pw) s.pwl = JSON.parse(pw);
           const cv = localStorage.getItem("gvCalVer" + id); if (cv) s.calVer = JSON.parse(cv);
           const cl = localStorage.getItem("gvCalLog" + id); if (cl) s.calLog = JSON.parse(cl);
+          s.calAt = localStorage.getItem("gvCalAt" + id) || null;
         } catch(e) {}
         const en = getCookie("gvEnabled" + id);
         if (en === "0") s.enabled = false;
@@ -978,10 +958,12 @@ namespace crt
           pwl: s.pwl,
           calVer: s.calVer,
           calLog: s.calLog,
+          calibratedAt: s.calAt,
           offsets: s.offsets,
           lcTareOffset: s.lcTareOffset,
           lcScale: s.lcScale,
-          lcKnown: s.lcKnownEl.value
+          lcKnown: s.lcKnownEl.value,
+          lcCalibratedAt: s.lcCalAt
         };
       });
       return meta;
@@ -1051,9 +1033,18 @@ namespace crt
         if (Array.isArray(m.pwl)) { s.pwl = m.pwl; calChanged = true; }
         if (Array.isArray(m.calVer)) { s.calVer = m.calVer.map(v => Math.max(0, Math.min(255, parseInt(v) || 0))); calChanged = true; }
         if (Array.isArray(m.calLog)) { s.calLog = m.calLog; calChanged = true; }
-        if (calChanged) { if (s.cells.length > 0) ensurePwl(s, s.cells.length); saveCalibSensor(id); }
+        // de tijdstempels horen bij de kalibratiewaarden: een ouder bestand zonder = onbekend
+        if (calChanged) {
+          s.calAt = (typeof m.calibratedAt === "string" && m.calibratedAt) ? m.calibratedAt : null;
+          if (s.cells.length > 0) ensurePwl(s, s.cells.length);
+          saveCalibSensor(id);
+        }
         if ("lcTareOffset" in m) { s.lcTareOffset = parseFloat(m.lcTareOffset) || 0; setCookie("lcTare" + id, s.lcTareOffset, 365); }
         if ("lcScale" in m) { s.lcScale = parseFloat(m.lcScale) || 1; setCookie("lcScale" + id, s.lcScale, 365); }
+        if ("lcTareOffset" in m || "lcScale" in m) {
+          s.lcCalAt = (typeof m.lcCalibratedAt === "string" && m.lcCalibratedAt) ? m.lcCalibratedAt : null;
+          setCookie("lcCalAt" + id, s.lcCalAt || "", 365);
+        }
         if ("lcKnown" in m) { s.lcKnownEl.value = m.lcKnown; setCookie("lcKnown" + id, m.lcKnown, 365); }
       });
       enforceUserMode();

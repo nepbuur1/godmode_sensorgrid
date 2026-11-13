@@ -122,9 +122,24 @@ namespace crt
     //             0 voor een cirkel zonder auto-kalibratie.
     //   indivcap: de handmatige 3-punts kalibratie op de geoffsette waarde.
     //   sumcap:   schaling naar calGrams via maxSumCaptured.
-    //   raw:      de geoffsette ruwe waarde.
+    //   raw:      de ruwe waarde; min de offset alleen bij een Admin die dat aanvinkt (rawOffsetShown).
+    // De offset (Remove Offset) is dus iets van de Admin: bij de andere rollen wordt hij nooit
+    // gebruikt, ook niet als een geladen bestand er een meebrengt.
+    var rawOffsetOn = false;   // checkbox "Show Raw with remove offset used" (Specials, Admin)
+    function rawOffsetShown() { return isAdmin && rawOffsetOn; }
+    function setRawOffset(on) {
+      rawOffsetOn = !!on;
+      document.getElementById("chkRawOffset").checked = rawOffsetOn;
+      SENSOR_IDS.forEach(id => { sensors[id].filteredValues = null; });   // het filter opnieuw, anders loopt de weergave na
+      if (typeof recInvalidateRange === "function") recInvalidateRange();
+      recolorAll();
+      updateRecChart();
+    }
+    function offsetOf(s, i) { return s.offsets ? (s.offsets[i] || 0) : 0; }
+    // De ruwe waarden min de offset, voor de handmatige kalibratie (Capture Sum).
+    function offsettedValues(s) { return s.lastValues.map((v, i) => v - offsetOf(s, i)); }
     function displayValueForCircle(s, id, i, rawValue, count) {
-      const offsetted = s.offsets ? rawValue - (s.offsets[i] || 0) : rawValue;
+      const offsetted = rawValue - offsetOf(s, i);
       if (calMode === "autocal") {
         const pw = s.pwl && s.pwl[i];
         return (pw && pw.length >= 2) ? pwlLookup(rawValue, pw) : 0;
@@ -139,7 +154,7 @@ namespace crt
           return cg * offsetted / denom;
         }
       }
-      return offsetted;
+      return rawOffsetShown() ? offsetted : rawValue;
     }
 
     function getDisplayValues(s, id) {

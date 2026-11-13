@@ -36,6 +36,7 @@ namespace crt
       margin-bottom: 1rem;
       display: flex;
       gap: 1rem;
+      flex-wrap: wrap;
       justify-content: center;
       align-items: flex-start;
     }
@@ -93,16 +94,29 @@ namespace crt
     body.cal-autocal .hide-in-autocal {
       display: none !important;
     }
-    /* Gebruiker: per keuze op de Home-pagina verborgen delen (applyUserMode) */
+    /* Gebruiker en Onderzoeker: per keuze op de Home-pagina verborgen delen (applyUserMode,
+       gridusermode.js). Wat een Onderzoeker in een modus wel ziet, heeft de klasse oz-<mode> en
+       verliest bij hem zijn hide-klassen. */
     body.um-meten .hide-meten,
     body.um-bekijken .hide-bekijken,
     body.um-snapshots .hide-snapshots {
       display: none !important;
     }
-    /* Gebruiker (in elke modus): geen Download/Upload naar de pc, alleen Opslaan/Laden (SD-kaart) */
+    /* In elke modus: geen Download/Upload naar de pc, alleen Opslaan/Laden (SD-kaart) */
     body.um-meten .hide-gebruiker,
     body.um-bekijken .hide-gebruiker,
     body.um-snapshots .hide-gebruiker {
+      display: none !important;
+    }
+    /* Checkboxes "Panels" (pnApply, gridusermode.js): een uitgevinkt paneel is verborgen */
+    body.no-cal .ctrl-calfiles,
+    body.no-cal .ctrl-meta,
+    body.no-rec .rec-play-panel,
+    body.no-snap .snapshot-panel,
+    body.no-ss .sensor-status-bar,
+    body.no-sv .sensor-layout,
+    body.no-sv .selected-info-panel,
+    body.no-sv .circle-info-panel {
       display: none !important;
     }
     .note-popup {
@@ -172,6 +186,19 @@ namespace crt
       gap: 0.4rem;
       margin-left: auto;
     }
+    /* Admin: de kalibratiebestanden (gridcalfiles.js), links van de meta-knoppen: per groep 2 knoppen.
+       Vier groepen naast elkaar (loadcell pc, loadcell SD-kaart, sensorgrid pc, sensorgrid SD-kaart);
+       naast de andere controls is daar geen plaats voor, dus ze staan met de meta-knoppen op een
+       eigen regel eronder. */
+    .ctrl-calfiles {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 0.4rem 0.6rem;
+    }
+    .ctrl-calfiles .cal-group { display: flex; flex-direction: column; gap: 0.4rem; }
+    .ctrl-calfiles .toggle-btn { padding: 0.4rem 0.6rem; font-size: 0.8rem; white-space: nowrap; }
+    body.is-admin .ctrl-calfiles + .ctrl-meta { margin-left: 0; }
+    .mi-box ul.cal-summary { margin: 0; padding-left: 1.2rem; font-size: 0.85rem; }
     .toggle-btn {
       padding: 0.4rem 1rem;
       border: 2px solid #999;
@@ -465,6 +492,10 @@ namespace crt
       font-weight: 600;
       color: #666;
     }
+    /* grijze Herkalibreer-knop: de muis gaat naar de span eromheen, die de uitleg toont (acRecalibTip) */
+    #btnRecalib:disabled {
+      pointer-events: none;
+    }
     .rec-play-panel button:disabled {
       opacity: 0.4;
       cursor: default;
@@ -552,13 +583,25 @@ namespace crt
       color: #fff;
       border-color: #4a148c;
     }
+    /* notitie per snapshot (snapNoteSync, gridsnapshot.js) */
+    #snapNote {
+      flex: 1;
+      max-width: 44rem;
+      padding: 0.3rem 0.5rem;
+      border: 1px solid #999;
+      border-radius: 4px;
+      font-size: 0.85rem;
+    }
+    #snapNote:disabled { background: #eee; border-color: #ccc; }
+    #snapNote[readonly] { background: #f7f2f8; }
     .snapshot-panel .snap-info {
       font-size: 0.75rem;
       color: #666;
     }
-    /* statusbalk Sensor 1..4 (gridstatus.js): alleen voor een Gebruiker in Patient meten */
+    /* statusbalk Sensor 1..4 (gridstatus.js): Admin, Onderzoeker en Gebruiker in Patient meten
+       (in Meting bekijken en Snapshots bekijken verborgen via hide-bekijken / hide-snapshots) */
     .sensor-status-bar {
-      display: none;
+      display: flex;
       margin-bottom: 1rem;
       padding: 0.5rem 0.8rem;
       border: 2px solid #e65100;
@@ -567,7 +610,6 @@ namespace crt
       align-items: center;
       gap: 2rem;
     }
-    body.um-meten .sensor-status-bar { display: flex; }
     .ss-item { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
     .ss-label { font-size: 0.85rem; font-weight: 600; color: #444; }
     .ss-marks { display: flex; align-items: center; gap: 0.4rem; }

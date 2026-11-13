@@ -22,11 +22,19 @@ namespace crt
       return s.lcScale !== 0 ? (raw - s.lcTareOffset) / s.lcScale : 0;
     }
 
+    // Tijdstip van de laatste Tare of Calibrate van deze loadcell; gaat mee in de meta en in
+    // loadCellKalibratie.json (gridcalfiles.js).
+    function lcStamp(id) {
+      sensors[id].lcCalAt = new Date().toISOString();
+      setCookie("lcCalAt" + id, sensors[id].lcCalAt, 365);
+    }
+
     function lcTare(id) {
       const s = sensors[id];
       s.lcTareOffset = lcMedianRaw(s);
       s.filteredWeight = null;
       setCookie("lcTare" + id, s.lcTareOffset, 365);
+      lcStamp(id);
     }
 
     function lcCalibrate(id) {
@@ -39,6 +47,7 @@ namespace crt
       s.filteredWeight = null;
       setCookie("lcScale" + id, s.lcScale, 365);
       setCookie("lcKnown" + id, knownGrams, 365);
+      lcStamp(id);
     }
 
     // "?" in het loadcell-venster: uitleg van Tare en Calibrate (dialoog van gridmeasinfo.js).

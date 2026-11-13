@@ -42,15 +42,35 @@ namespace crt
       return (recState === 'stopped' || recState === 'playing' || recState === 'playpaused') && recFrames.length > 0 &&
              acPreviewValid() && acPreview.anyOk;
     }
+    // Waarom de knop grijs is; '' als hij bruikbaar is.
+    function acRecalibWhyNot() {
+      if (acCanRecalibrate()) return '';
+      if (recState === 'recording' || recState === 'paused') {
+        return 'De opname loopt nog. Klik eerst op Stop; daarna kan met deze recording worden geherkalibreerd.';
+      }
+      if (recFrames.length === 0) {
+        return 'Er is nog geen recording. Neem eerst een kalibratie-opname op (Record, daarna Stop)' +
+               (userMode ? '.' : ', of laad er een met Upload of Laden.');
+      }
+      if (!acPreviewValid()) return 'Deze recording is nog niet op een kalibratie-trap onderzocht.';
+      const mods = Object.values(acPreview.result.modules);
+      if (mods.length > 0 && mods.every(function(m) { return !m.hasLoadcell; })) {
+        return 'In deze recording heeft geen enkele sensor een loadcell. Zonder loadcell-meting kan er niet gekalibreerd worden.';
+      }
+      return 'In deze recording is geen kalibratie-trap (11 treden) gevonden: het is geen kalibratie-opname.';
+    }
     function acUpdateRecalibButton() {
       const b = document.getElementById('btnRecalib');
       if (!b) return;
       b.disabled = !acCanRecalibrate();
-      if (recFrames.length > 0 && acPreviewValid() && !acPreview.anyOk) {
-        b.title = 'Geen kalibratie-trap (11 treden) gevonden in deze opname: dit is geen kalibratie-opname.';
-      } else {
-        b.title = 'Kalibreer de druksensoren uit de geladen recording (loadcell vooraf: Tare, gewicht erop, Calibrate)';
-      }
+      // grijs: de uitleg komt van de span eromheen (acRecalibTip)
+      b.title = b.disabled ? '' : 'Kalibreer de druksensoren uit de geladen recording (loadcell vooraf: Tare, gewicht erop, Calibrate)';
+    }
+    // Muis boven de knop (onmouseover van de span eromheen; een grijze knop krijgt zelf geen
+    // muis-events): is hij grijs, dan toont de tooltip van grid.html (data-tip) waarom.
+    function acRecalibTip(wrap) {
+      const why = acRecalibWhyNot();
+      if (why) wrap.dataset.tip = why; else delete wrap.dataset.tip;
     }
 
     // Loadcell parameters per module from the page state (after an upload equal to the meta
@@ -81,6 +101,7 @@ namespace crt
         okByModule[mid] = rs.map(function(r) { return r.status === 'ok'; });
       }
       const run = acFinishRun(bytesByModule, calibVersion, okByModule);
+      const runAt = new Date().toISOString();
       for (const mid of Object.keys(result.modules)) {
         const id = parseInt(mid);
         const s = sensors[id];
@@ -91,13 +112,15 @@ namespace crt
         if (run.applied) {
           s.calVer = run.bytesByModule[mid];
           rs.forEach(function(r, i) { if (r.status === 'ok') s.pwl[i] = r.knots; });
+          // alleen een module waarvan minstens een cirkel is bijgewerkt krijgt het nieuwe tijdstip
+          if (okByModule[mid].some(Boolean)) s.calAt = runAt;
         }
         saveCalibSensor(id);
         updateCircleBorders(s);
       }
       if (run.applied) {
         calibVersion = run.global;
-        calibDate = new Date().toISOString();
+        calibDate = runAt;
         recordingTag = { kind: 'calibration', calibratedAt: calibDate, tool: 'web-autocalib', version: 1 };
         miContentChanged(MI_REC);   // de download bevat nu de nieuwe kalibratie: geen "al gedownload"
         saveCalibGlobals();
