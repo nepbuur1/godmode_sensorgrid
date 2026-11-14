@@ -430,8 +430,9 @@ namespace crt
 		{
 			store.begin();
 
-			static const char* headerKeys[] = { "Cookie", TEST_CLIENT_HEADER };
-			server.collectHeaders(headerKeys, 2);
+			// If-None-Match: for the images of the user manual (crt_SdStore.h)
+			static const char* headerKeys[] = { "Cookie", TEST_CLIENT_HEADER, "If-None-Match" };
+			server.collectHeaders(headerKeys, 3);
 
 			server.on("/login", HTTP_GET, [this]() {
 				Session* s = currentSession();

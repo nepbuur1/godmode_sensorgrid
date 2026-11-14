@@ -102,6 +102,10 @@ namespace crt
     function accLandingPage(role) { return role >= 2 ? '/grid' : '/'; }
     // Links in <span id="navLinks">: Home, plus Grid View (Admin) of de drie keuzes
     // (Onderzoeker, Gebruiker). De link van de huidige pagina (<body data-page="home|grid">) is wit.
+    // Als laatste "Quickstart Guide" en "User Manual": de korte en de uitgebreide handleiding voor
+    // de rol van de ingelogde gebruiker, die de server van de SD-kaart leest (/quickstart/ en
+    // /manual/, crt_SdStore.h). Ze openen in een nieuw tabblad, zodat een pagina met een lopende
+    // meting of niet-opgeslagen data open blijft.
     function navRender(me) {
       const host = document.getElementById('navLinks');
       if (!host || !me) return;
@@ -112,13 +116,15 @@ namespace crt
       host.innerHTML = links.map(([href, text]) => {
         const active = href === current;
         return '<a href="' + href + '"' + (active ? ' class="nav-active"' : '') + '>' + text + '</a>';
-      }).join('');
+      }).join('') + '<a href="/quickstart/" target="_blank" rel="noopener" id="navQuick">Quickstart Guide</a>' +
+        '<a href="/manual/" target="_blank" rel="noopener" id="navManual">User Manual</a>';
       // de link van de huidige pagina doet niets (geen verversing, die zou niet-opgeslagen data wissen)
       host.onclick = ev => { if (ev.target.closest('a.nav-active')) ev.preventDefault(); };
     }
 
     const UM_CSS =
-      '#navLinks{display:flex;gap:1.5rem}#navLinks a{color:#ccc}#navLinks a.nav-active{color:#fff}' +
+      // een link breekt niet in tweeen; past de balk niet (smal venster), dan gaan hele links naar een tweede regel
+      '#navLinks{display:flex;flex-wrap:wrap;gap:.2rem 1.5rem}#navLinks a{color:#ccc;white-space:nowrap}#navLinks a.nav-active{color:#fff}' +
       '.um{position:relative;margin-left:auto}' +
       '.um-btn{background:#444;color:#fff;border:1px solid #777;border-radius:4px;padding:.25rem .7rem;font-weight:600;font-size:.85rem;cursor:pointer}' +
       '.um-list{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #ccc;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.25);min-width:170px;z-index:100;display:none}' +

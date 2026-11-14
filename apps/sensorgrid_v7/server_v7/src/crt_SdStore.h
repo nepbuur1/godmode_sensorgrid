@@ -5,10 +5,12 @@
 #pragma once
 #include <Arduino.h>
 #include <WebServer.h>
+#include <uri/UriBraces.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <crt_SdCard.h>       // apps/hello_simcard/src: the SPI card driver, tested there
 #include "crt_AccountWeb.h"
+#include "crt_LazyImg.h"
 
 namespace crt
 {
@@ -276,6 +278,204 @@ namespace crt
 			fclose(f);
 		}
 
+		// --- the user manual and the quickstart guide, read from the card ---
+		//
+		// The last two links of the navigation bar, "Quickstart Guide" and "User Manual", open
+		// /quickstart/ and /manual/ in a new tab. These documents are not part of the firmware: they
+		// are on the card, so the text can change without flashing:
+		//   Manuals/UserManual_gebruiker/UserManual_gebruiker.html            and its folder img/
+		//   Manuals/UserManual_onderzoeker/UserManual_onderzoeker.html        and its folder img/
+		//   Manuals/QuickstartGuide_gebruiker/QuickstartGuide_gebruiker.html      and its folder img/
+		//   Manuals/QuickstartGuide_onderzoeker/QuickstartGuide_onderzoeker.html  and its folder img/
+		// These are copies of the four folders of apps/sensorgrid_v7/docs (the .html is exported
+		// from the .md), put there with the card in a pc.
+		// Which one is shown follows from the role of the login: a Gebruiker gets the gebruiker
+		// version, an Onderzoeker and an Admin the onderzoeker version. There is no way to ask for
+		// the other one.
+		// A page refers to its images as img/<name>, which the browser asks as /manual/img/<name>
+		// or /quickstart/img/<name>.
+		//  - The HTML is sent with loading="lazy" added to every image (crt_LazyImg.h), so the
+		//    browser fetches an image when it comes near the screen instead of all at once: the
+		//    server handles one connection at a time and would be busy for seconds otherwise.
+		//  - An image carries an ETag (size and time of the file). The browser keeps the image and
+		//    asks whether it is still the same one (304 without the image); after a new copy on the
+		//    card it gets the new image.
+		//  - The documents link to each other the way that works on a pc and on the card: by file,
+		//    ../UserManual_gebruiker/UserManual_gebruiker.html#anchor. From /quickstart/ the browser
+		//    asks that as /UserManual_gebruiker/UserManual_gebruiker.html; the server answers such an
+		//    address with a redirect to /manual/ (or /quickstart/), and the browser keeps the #anchor.
+		static constexpr const char* MANUAL_DIR = "Manuals";
+		static const size_t MANUAL_NAME_MAX = 64;
+
+		enum class DocKind { Manual = 0, Quickstart = 1 };
+		static const int DOC_KINDS = 2;
+
+		struct DocInfo
+		{
+			const char* url;          // where the website shows it (with the slash at the end)
+			const char* title;
+			const char* missing;      // the first line of the page that says it is not on the card
+			const char* gebruiker;    // folder and file name for a Gebruiker
+			const char* onderzoeker;  // folder and file name for an Onderzoeker and an Admin
+		};
+
+		static const DocInfo& docInfo(DocKind kind)
+		{
+			static const DocInfo docs[DOC_KINDS] = {
+				{ "/manual/", "User Manual", "De handleiding kan niet worden getoond.",
+					"UserManual_gebruiker", "UserManual_onderzoeker" },
+				{ "/quickstart/", "Quickstart Guide", "De Quickstart Guide kan niet worden getoond.",
+					"QuickstartGuide_gebruiker", "QuickstartGuide_onderzoeker" },
+			};
+			return docs[(int)kind];
+		}
+
+		static const char* docName(DocKind kind, int role)
+		{
+			const DocInfo& d = docInfo(kind);
+			return role == (int)Role::Gebruiker ? d.gebruiker : d.onderzoeker;
+		}
+
+		// The media type of an image of a document, or nullptr when the name is not one: letters,
+		// digits, _ - and . only (so no folder and no ..), with a known extension.
+		static const char* manualImageType(const String& file)
+		{
+			if (file.length() == 0 || file.length() > MANUAL_NAME_MAX || file.indexOf("..") >= 0) return nullptr;
+			for (size_t i = 0; i < file.length(); i++)
+			{
+				char c = file[i];
+				bool okChar = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+					c == '_' || c == '-' || c == '.';
+				if (!okChar) return nullptr;
+			}
+			String lower = file;
+			lower.toLowerCase();
+			if (lower.endsWith(".png")) return "image/png";
+			if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+			if (lower.endsWith(".gif")) return "image/gif";
+			if (lower.endsWith(".webp")) return "image/webp";
+			if (lower.endsWith(".svg")) return "image/svg+xml";
+			return nullptr;
+		}
+
+		static void manualSink(const char* data, size_t len, void* ctx)
+		{
+			((WebServer*)ctx)->sendContent(data, len);
+		}
+
+		// The document is not there: say what was looked for, in the page itself.
+		void sendManualMissing(DocKind kind, const String& why, const String& rel)
+		{
+			const DocInfo& d = docInfo(kind);
+			String html = F("<!doctype html><html lang=\"nl\"><head><meta charset=\"utf-8\"><title>");
+			html += d.title;
+			html += F("</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+				"<style>body{font-family:system-ui,sans-serif;background:#fafafa;color:#222;max-width:40rem;"
+				"margin:3rem auto;padding:1rem}code{background:#eee;padding:.1rem .3rem}</style></head><body><h1>");
+			html += d.title;
+			html += F("</h1><p>");
+			html += d.missing;
+			html += F("</p><p>");
+			html += why;
+			html += F("</p><p>Gezocht op de SD-kaart: <code>");
+			html += rel;
+			html += F("</code></p><p>De handleidingen staan op de SD-kaart in de map <code>Manuals</code>, elk in een eigen map "
+				"met het .html-bestand en de map <code>img</code>: <code>UserManual_gebruiker</code>, "
+				"<code>UserManual_onderzoeker</code>, <code>QuickstartGuide_gebruiker</code> en "
+				"<code>QuickstartGuide_onderzoeker</code>. Vraag een Admin of de ontwikkelaars om ze erop te zetten.</p></body></html>");
+			server.sendHeader("Cache-Control", "no-store");
+			server.send(404, "text/html", html);
+		}
+
+		void handleManualPage(DocKind kind)
+		{
+			int role = accounts.currentRole();
+			if (role < 0)
+			{
+				server.sendHeader("Location", "/login");
+				server.send(302, "text/plain", "");
+				return;
+			}
+			String name = docName(kind, role);
+			String rel = String(MANUAL_DIR) + "/" + name + "/" + name + ".html";
+			if (!ensureMounted()) { sendManualMissing(kind, "Geen SD-kaart gevonden.", rel); return; }
+			FILE* f = fopen(fullPath(rel).c_str(), "rb");
+			if (f == nullptr) { sendManualMissing(kind, "Het bestand staat niet op de SD-kaart.", rel); return; }
+			char* buf = (char*)malloc(IO_BUFFER_SIZE);
+			if (buf == nullptr) { fclose(f); server.send(500, "text/plain", "Te weinig geheugen."); return; }
+
+			// the length is not known in advance (the filter adds text): sent in chunks
+			server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+			server.sendHeader("Cache-Control", "no-store");
+			server.send(200, "text/html", "");
+			LazyImgFilter filter(manualSink, &server);
+			size_t n;
+			while ((n = fread(buf, 1, IO_BUFFER_SIZE, f)) > 0)
+			{
+				filter.feed(buf, n);
+			}
+			server.sendContent("");   // ends the chunked answer
+			free(buf);
+			fclose(f);
+		}
+
+		void handleManualImage(DocKind kind, const String& file)
+		{
+			int role = accounts.currentRole();
+			if (role < 0) { server.send(401, "text/plain", "Niet ingelogd."); return; }
+			const char* type = manualImageType(file);
+			if (type == nullptr) { server.send(404, "text/plain", "Niet gevonden."); return; }
+			if (!ensureMounted()) { server.send(503, "text/plain", "Geen SD-kaart gevonden."); return; }
+			String path = fullPath(String(MANUAL_DIR) + "/" + docName(kind, role) + "/img/" + file);
+			struct stat st;
+			FILE* f = (stat(path.c_str(), &st) == 0) ? fopen(path.c_str(), "rb") : nullptr;
+			if (f == nullptr) { server.send(404, "text/plain", "Niet gevonden."); return; }
+
+			String etag = String("\"") + String((unsigned long)st.st_size) + "-" + String((unsigned long)st.st_mtime) + "\"";
+			server.sendHeader("ETag", etag);
+			server.sendHeader("Cache-Control", "no-cache");   // keep it, but ask whether it is still the same
+			if (server.header("If-None-Match") == etag)
+			{
+				fclose(f);
+				server.send(304, type, "");
+				return;
+			}
+			uint8_t* buf = (uint8_t*)malloc(IO_BUFFER_SIZE);
+			if (buf == nullptr) { fclose(f); server.send(500, "text/plain", "Te weinig geheugen."); return; }
+			server.setContentLength(st.st_size);
+			server.send(200, type, "");
+			size_t n;
+			while ((n = fread(buf, 1, IO_BUFFER_SIZE, f)) > 0)
+			{
+				server.sendContent((const char*)buf, n);
+			}
+			free(buf);
+			fclose(f);
+		}
+
+		void redirectTo(const char* url)
+		{
+			server.sendHeader("Location", url);
+			server.send(302, "text/plain", "");
+		}
+
+		// The addresses of one document: /manual -> /manual/ (with the slash, so that img/<name> in
+		// the page becomes /manual/img/<name>), the page, its images, and the two file names other
+		// documents link to.
+		void addDocRoutes(DocKind kind)
+		{
+			const DocInfo& d = docInfo(kind);
+			String withSlash = d.url;                                          // "/manual/"
+			String bare = withSlash.substring(0, withSlash.length() - 1);      // "/manual"
+			server.on(bare, HTTP_GET, [this, kind]() { redirectTo(docInfo(kind).url); });
+			server.on(withSlash, HTTP_GET, [this, kind]() { handleManualPage(kind); });
+			server.on(UriBraces(withSlash + "img/{}"), HTTP_GET, [this, kind]() { handleManualImage(kind, server.pathArg(0)); });
+			for (const char* name : { d.gebruiker, d.onderzoeker })
+			{
+				server.on(String("/") + name + "/" + name + ".html", HTTP_GET, [this, kind]() { redirectTo(docInfo(kind).url); });
+			}
+		}
+
 		void failSave(int code, const String& msg)
 		{
 			if (saveFile != nullptr)
@@ -405,6 +605,9 @@ namespace crt
 			server.on("/api/sd/list", HTTP_GET, [this]() { handleList(); });
 			server.on("/api/sd/file", HTTP_GET, [this]() { handleFile(); });
 			server.on("/api/sd/save", HTTP_POST, [this]() { handleSaveDone(); }, [this]() { handleSaveUpload(); });
+			// the user manual and the quickstart guide (see handleManualPage)
+			addDocRoutes(DocKind::Manual);
+			addDocRoutes(DocKind::Quickstart);
 		}
 	};
 

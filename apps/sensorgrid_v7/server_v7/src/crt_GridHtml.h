@@ -439,7 +439,8 @@ namespace crt
     let leaveConfirmed = false;
     document.querySelector("nav").addEventListener("click", ev => {
       const a = ev.target.closest("a");
-      if (!a || leaveConfirmed || a.classList.contains("nav-active")) return;
+      // een link naar een nieuw tabblad (Quickstart Guide, User Manual) verlaat de pagina niet
+      if (!a || leaveConfirmed || a.classList.contains("nav-active") || a.target === "_blank") return;
       if (!leaveAsk(() => { leaveConfirmed = true; a.click(); })) return;
       ev.preventDefault();
       ev.stopPropagation();

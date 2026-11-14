@@ -2035,3 +2035,71 @@ Requests of the user.
   the calibration recording on Meting Bekijken again. All 25 served files equal the source.
 - The Onderzoeker manual follows (Laden on Snapshots Bekijken, the tooltip, where snapshots without a
   patient-ID can be loaded). The text of the Gebruiker manual did not change.
+
+### The user manuals on the website, read from the SD card (2026-11-14)
+The user exported the manuals to HTML with MarkText and wondered whether the website could show them, per role,
+and whether that fits on the server or should come from the SD card. Figures given to the user: flash 16 MB, the
+app 1.4 MB in a partition of 6 MB, both manuals 3.1 MB with their images, so it fits; the card sends about
+380 kB/s and the flash about 600 kB/s (measured). Advice: the card, because a manual changes more often than the
+firmware. Decisions of the user: an Admin sees the Onderzoeker version for now; the files get on the card with
+the card in a pc, in a folder `Manuals` with copies of the two manual folders; the images may be shrunk, in the
+docs folder itself; and the folders and files are to be called UserManual_..., not UsersManual_....
+- Renamed: `apps/sensorgrid_v7/docs/UserManual_gebruiker` and `UserManual_onderzoeker` (folders, `.md`,
+  `.html`), with a plain move. Earlier entries of this log still use the old name.
+- Images: all 96 to a palette of 256 colours with ImageMagick, without dithering (with dithering the files got
+  larger). 1.98 MB to 0.80 MB (Onderzoeker) and 0.97 MB to 0.41 MB (Gebruiker). Names and format unchanged, so
+  the exported HTML still fits. Looked at a coloured one next to its original: no visible difference.
+- The website: the link **User Manual** at the end of the navigation bar opens `/manual/` in a new tab. The
+  server (`crt_SdStore.h`) reads `Manuals/UserManual_<rol>/UserManual_<rol>.html` from the card according to
+  the role of the login, and its images through `/manual/img/<name>`.
+- Because the server handles one connection at a time: `loading="lazy"` is added to every image while the HTML
+  is sent (`crt_LazyImg.h`), and images carry an ETag so a browser asks them once.
+- Verified:
+  - `crt_LazyImg.h` on the pc (g++): the two real manuals (67 and 35 images) and edge cases, fed in pieces of
+    1 byte up to the whole file and 200 random divisions each: 450 runs, all equal to a plain replace.
+  - Headless Edge: 1463 checks in 42 runs, all passed (new: the link, a new tab, no leave question for it).
+  - On the device, with a temporary build that sent two existing card files through the new code (the manuals
+    are not on the card yet): the chunked page is byte for byte the file (96129 bytes); the image has its ETag,
+    the same ETag gives 304 without a body, another one gives the image; names that are not an image give 404
+    (another extension, a folder, `..`); without a login the page goes to `/login` and an image gives 401.
+  - On the device with the real build (12 checks): the link is the last one on Home, Patient Meten and Mijn
+    account for both test accounts; clicking it opens a new tab and leaves the measuring page open; the page
+    says the manual is not on the card and names `Manuals/UserManual_gebruiker/...` for the Gebruiker and
+    `Manuals/UserManual_onderzoeker/...` for the Onderzoeker. All 25 served files equal the source.
+  - Not verified: the real manuals shown from the card (they are not on it yet), and the Admin.
+- All screenshots made again (the navigation bar has a link more) and shrunk again.
+
+### A Quickstart Guide per role (2026-11-14)
+The user asked for a "Quickstart Guide" for the Gebruiker and for the Onderzoeker: compact, the standard
+scenario, in the navigation bar left of User Manual, and with links to the User Manual for details.
+- New: `apps/sensorgrid_v7/docs/QuickstartGuide_gebruiker` and `QuickstartGuide_onderzoeker` (`.md` and `img/`).
+  Contents: before you start; measuring a patient in six steps, numbered in one picture of the page
+  (`stappen_patient_meten.png`); viewing a measurement; for the Onderzoeker also calibrating in seven steps and
+  a line about accounts; a short table "Als iets niet gaat". Under every part "Meer in de User Manual" with
+  links to the sections of the manual of the same role (12 and 17 different targets). My choice: for the
+  Onderzoeker measuring a patient comes first and calibrating after it, other than in the manual.
+- The links between the documents are written by file (`../UserManual_<rol>/UserManual_<rol>.html#anchor`), so
+  they work on a pc and on the card in a pc. The server answers those four file names with a redirect to
+  `/manual/` or `/quickstart/`; the browser keeps the anchor. Both manuals got a sentence that points to the
+  Quickstart Guide, and name the new link in the navigation bar.
+- The server (`crt_SdStore.h`): the manual code now serves two kinds of document from one table (`DocKind`,
+  `docInfo`): `/quickstart/` reads `Manuals/QuickstartGuide_<rol>/QuickstartGuide_<rol>.html` and
+  `/quickstart/img/<name>`, the same way as `/manual/`. `navRender` adds the link **Quickstart Guide** before
+  **User Manual**, in a new tab too.
+- Found on the device: with a link more, the bar of an Onderzoeker did not fit a window of 1000 px and every
+  link broke into two lines. Now a link never breaks; whole links go to a second line when the bar does not fit.
+  At 1280 px it is one line for both roles.
+- Verified:
+  - Headless Edge: 1475 checks in 42 runs, all passed (new: the link, its place, no leave question for it).
+  - On the device (38 checks, both test accounts): the two links are the last ones on Home, Patient Meten and
+    Mijn account and open a new tab while the measuring page stays open; `/quickstart/` and `/manual/` say the
+    document is not on the card and name the folder of the role; the four file-name addresses arrive at
+    `/quickstart/#appendix-a` and `/manual/#appendix-a` (the anchor is kept); an image that is not there or a
+    name that is not an image gives 404; without a login the pages go to `/login` and an image gives 401.
+    All 25 served files equal the source.
+  - In the `.md` files: every image exists, every link into a manual has its anchor there.
+  - Not verified: a document really shown from the card (none is on it yet; the sending code is the one
+    verified with the temporary build of the previous entry, now with the kind as a parameter), the exported
+    HTML of the Quickstart Guides (the user exports them), and the Admin.
+- All screenshots made again (the navigation bar has a link more; 123 shots, no errors) and shrunk: 62 and 34
+  images for the manuals, 7 and 4 for the Quickstart Guides (copies of manual images plus the numbered one).
