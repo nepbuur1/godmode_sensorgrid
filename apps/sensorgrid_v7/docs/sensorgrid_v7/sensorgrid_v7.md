@@ -306,8 +306,8 @@ In the table: ✓ = visible (in a mode: for Gebruiker and Onderzoeker), **O** = 
 | Sensor Value: checkbox AutoCal: offset compenseren | ✓ | – | – | – |
 | Meting Voorbereiden with its "?" | ✓ | ✓ | – | – |
 | Kalibratie Details | ✓ (the calibration of the browser) | ✓ (what was loaded from the card) | – | – |
-| Sensor Value | Raw, Norm SumCap, Norm IndivCap, Norm AutoCal | **O**: Raw, Norm AutoCal | **O**: Raw, Norm AutoCal (Gebruiker: fixed Norm AutoCal) | – (fixed: Norm AutoCal) |
-| Kleurnormalisatie | ✓ | **O** | **O** (Gebruiker: fixed MaxFixed) | – (fixed: MaxFixed) |
+| Sensor Value | Raw, Norm SumCap, Norm IndivCap, Norm AutoCal | **O**: Raw, Norm AutoCal | **O**: Raw, Norm AutoCal (Gebruiker: fixed Norm AutoCal) | **O**: Raw, Norm AutoCal (Gebruiker: fixed Norm AutoCal) |
+| Kleurnormalisatie | ✓ | **O** | **O** (Gebruiker: fixed MaxFixed) | **O** (Gebruiker: fixed MaxFixed) |
 | Display (Grays / Colors) | ✓ | **O** | ✓ | ✓ |
 | Panels: checkboxes Kalibratie / Meta, Recording | ✓ | – | – | – |
 | Panels: checkbox Snapshots | ✓ | ✓ | ✓ | – |
@@ -317,17 +317,17 @@ In the table: ✓ = visible (in a mode: for Gebruiker and Onderzoeker), **O** = 
 | Calibration files: Upload / Download / Laden / Opslaan of LoadcellKalibratie and SensorgridKalibratie | ✓ | – | – | – |
 | Upload Meta, Download Meta | ✓ | – | – | – |
 | Record, Pause, Stop | ✓ | ✓ | – | – |
-| Play, Pause (playback) | ✓ | – | ✓ | – |
+| Play, Pause (playback) | ✓ | – (**O** on the page Kalibreren) | ✓ | – |
 | Recording: Download (pc) | ✓ | – (Onderzoeker: Opslaan also downloads) | – | – |
 | Recording: Upload (pc) | ✓ | – | – | – |
 | Recording: Opslaan (SD card) | ✓ | ✓ | – | – |
-| Recording: Laden (SD card) | ✓ | – | ✓ | – |
+| Recording: Laden (SD card) | ✓ | – | ✓ (Onderzoeker: also a calibration recording) | – |
 | Herkalibreer druksensoren | ✓ | – (**O** on the page Kalibreren) | – | – |
 | Snapshot, Clear Snapshots | ✓ | ✓ | ✓ | – |
 | Snapshots: Download, Upload (pc) | ✓ | – | – | – |
 | Snapshots: Opslaan (SD card) | ✓ | ✓ | ✓ | – |
 | Note of a snapshot | ✓ (editable; in replay for the shown snapshot) | ✓ (last snapshot) | ✓ (last snapshot) | ✓ (read-only, the shown snapshot) |
-| Snapshots: Laden (SD card) | ✓ | – | – | ✓ |
+| Snapshots: Laden (SD card) | ✓ | – | – | ✓ (Onderzoeker: also a series without a patient-ID) |
 | Snapshot Replay, Stop Snapshot Replay | ✓ | – | – | – (replay starts by itself after Laden) |
 | Step Back / Forward, Goto First / Last | ✓ | – | – | ✓ |
 | Sensor status bar | ✓ | ✓ | – | – |
@@ -348,12 +348,13 @@ Implementation: Admin-only elements have the class `admin-only` (hidden unless `
   - **Onderzoeker**: also Sensor Value, Kleurnormalisatie and Display, and the sensor widgets with the incoming measurements (with the loadcell controls, and the selected sensor panel after a click on a widget). There is no Download button: **Opslaan** (recording and snapshots) also downloads the same file to the pc, see *SD card*.
 - **Kalibreren** (Onderzoeker only, `/grid?mode=kalibreren`): the same page as Patient Meten (`userMode` is `'meten'`, `umPage` is `'kalibreren'`; `base` in `USER_MODES`), with these differences:
   - **Herkalibreer druksensoren** is available in the record panel.
+  - **Play** and its **Pause** are available (since 2026-11-14, `oz-kalibreren`), to play the recording that was just made and check the force staircase in the chart. While it plays, the page shows the recording instead of live data, and Meting Voorbereiden answers that it needs live measurements. Play again returns to live data. There is no Laden here on purpose: a loaded file brings its own loadcell and sensor calibration in its meta, and on this page Herkalibreer would write that to the SD card. An Onderzoeker loads a calibration recording on Meting Bekijken.
   - A recording is saved as a calibration recording (folder `kalibraties`, no patient-ID) instead of a patient measurement.
   - After Stop no Opslaan dialog opens, because the next step is usually Herkalibreer. Instead the page asks before the recording is lost, see *Leaving the page*.
   - A Gebruiker who opens this URL is sent to Home.
-- **Meting Bekijken**: Laden a recording of a patient from the SD card (it starts playing at once), view it, take snapshots of it and save those. An **Onderzoeker** also has Sensor Value and Kleurnormalisatie here, and chooses them freely (stored in the cookies as usual). The Snapshot button is grayed until a recording is loaded ("Laad eerst een recording."). A circle can still be clicked to select it for the recording chart.
-- **Snapshots Bekijken**: Laden a snapshot series from the SD card. The replay starts at once, with the Step/Goto buttons and (from 4 snapshots) a slider.
-- In Meting Bekijken and Snapshots Bekijken the page never fetches live data, so the sensors only show what was loaded. All sensors are enabled, and in Meting Bekijken single y-axis is on. Sensor Value is fixed to Norm AutoCal (without calibration data the circles show 0) and Kleurnormalisatie to MaxFixed, except for an Onderzoeker in Meting Bekijken. This is enforced again after the meta of a loaded file is applied (`enforceUserMode`). While the two are fixed they are not written to the cookies (`umForced`), so a choice made elsewhere in this browser survives.
+- **Meting Bekijken**: Laden a recording of a patient from the SD card (it starts playing at once), view it, take snapshots of it and save those. An **Onderzoeker** also has Sensor Value and Kleurnormalisatie here, and chooses them freely (stored in the cookies as usual). For an Onderzoeker Laden first asks the kind, so a calibration recording can be viewed here too (since 2026-11-14). The Snapshot button is grayed until a recording is loaded ("Laad eerst een recording."). A circle can still be clicked to select it for the recording chart.
+- **Snapshots Bekijken**: Laden a snapshot series from the SD card. The replay starts at once, with the Step/Goto buttons and (from 4 snapshots) a slider. For an **Onderzoeker** the display controls work as on Meting Bekijken (Raw value Display, Sensor Value, Kleurnormalisatie, Display; since 2026-11-14). The group Panels stays hidden for everyone: this page without its snapshot panel makes no sense.
+- In Meting Bekijken and Snapshots Bekijken the page never fetches live data, so the sensors only show what was loaded. All sensors are enabled, and in Meting Bekijken single y-axis is on. Sensor Value is fixed to Norm AutoCal (without calibration data the circles show 0) and Kleurnormalisatie to MaxFixed, except for an Onderzoeker (on both pages). This is enforced again after the meta of a loaded file is applied (`enforceUserMode`). While the two are fixed they are not written to the cookies (`umForced`), so a choice made elsewhere in this browser survives.
 
 **Live data:** while nothing is played or replayed, the page fetches `/api/allmeasurements` every 100 ms (a `setTimeout` loop that accounts for the response time), but only once the role is known and, on Patient Meten and Kalibreren, the calibration files have been loaded from the SD card, and never in Meting Bekijken or Snapshots Bekijken. When a sensor reports `snapshotRequested` (its physical snapshot button), the page takes a snapshot as if **Snapshot** was clicked.
 
@@ -366,7 +367,7 @@ The three fieldsets apply to all four sensors. Hovering 1.5 s over a radio butto
   - **Origineel**: the raw value itself. This is the choice when the page opens; the choice is not stored.
   - **Met offset afgetrokken**: minus the offset, so 0 without load. Measuring offsets (Remove Offset, Meting Voorbereiden) switches Origineel to this.
   - **Met offset aangepast naar kalibratie-offset**: raw − offset + the zero of the circle's calibration. This is the value Norm AutoCal works with. A circle without calibration or without offset shows the raw value itself.
-  - The radio buttons are grayed unless Sensor Value is Raw. An Onderzoeker has the fieldset on all four pages; in Snapshots Bekijken it has no effect, because Norm AutoCal is fixed there.
+  - The radio buttons are grayed unless Sensor Value is Raw. While they are grayed, hovering the group or one of its choices shows the reason after 0.3 s instead of the normal explanation (`syncRawView` swaps the `data-tip` of the legend and the labels; the own text is kept in `data-tip-own`). An Onderzoeker has the fieldset on all four pages.
 - **Norm SumCap** (Admin): grams through the per-sensor sum calibration: `calibrateSumGrams / (maxSumCaptured - avResidualNoiseSum) * (value - offset)`.
 - **Norm IndivCap** (Admin): grams through the manual per-circle calibration (up to 3 capture points, piecewise linear).
 - **Norm AutoCal**: grams from the auto-calibration knots of each circle (*Herkalibreer druksensoren*). When offsets have been measured, the raw value is first shifted so that its zero is the zero of the calibration, see *Offset compensation in Norm AutoCal*. Circles without knots show 0. As long as no circle has knots, choosing it shows a popup that a calibration or an upload is needed first, and the previous mode stays.
@@ -621,6 +622,7 @@ The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`)
 
 **Laden**:
 - A Gebruiker or Onderzoeker pastes name + patient-ID, and the list of that patient's recordings (or snapshots) appears below, newest first, with date-time and size.
+- Exception: for a recording on Meting Bekijken an Onderzoeker first chooses between **Een patient meting** and **Een kalibratiemeting** (`sdLoadDialog`); the second lists the folder `kalibraties`. For snapshots on Snapshots Bekijken an Onderzoeker chooses between **Een patient meting** and **Een andere meting** (folder `snapshots_andere`), as an Admin does (since 2026-11-14).
 - An Admin first chooses: a patient measurement, a calibration recording (record panel) or another snapshot series (snapshot panel).
 - Clicking a file loads it like an upload.
 

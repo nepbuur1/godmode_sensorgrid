@@ -1982,3 +1982,56 @@ Requests of the user after reading the Gebruiker manual, and what came out of th
     card numbered the round 14 in the same run; the message "Kalibratie opgeslagen" has the right one.
   - On Snapshots Bekijken an Onderzoeker sees the group Raw value Display, which is always grayed there.
   - The user wrote "pylotte"; the manuals use "pelotte".
+
+### Play on Kalibreren, calibration recordings on Meting Bekijken, display controls on Snapshots Bekijken (2026-11-14)
+Answer of the user to the findings above: yes to Play on Kalibreren and loading calibration recordings for the
+Onderzoeker; and "voor de Onderzoeker mag de weergave sectie op de Snapshots bekijken pagina hetzelfde werken
+als op de Meting bekijken pagina", with the group Panels staying hidden there ("een Snapshots bekijken pagina
+zonder snapshots sectie is ondenkbaar").
+- Kalibreren: Play and its Pause for an Onderzoeker (`oz-kalibreren`). The recording that was just made can
+  be played, with the slider, the chart and the arrow keys; Herkalibreer works while it plays; Meting
+  Voorbereiden answers that it needs live measurements; Play again returns to live data.
+- Loading a calibration recording: built on Meting Bekijken, not on Kalibreren. For an Onderzoeker Laden there
+  first asks the kind (patient measurement or calibration recording). Reason for the other page: loading
+  applies the meta of the file, which holds its own loadcell parameters and sensor calibration. On Kalibreren
+  those would replace what the Onderzoeker just set with Tare / Calibrate, and the next Herkalibreer would
+  write them to the SD card. On Meting Bekijken nothing is written. This differs from what was offered to the
+  user ("op Kalibreren ... laden"); reported to the user.
+- Snapshots Bekijken: Sensor Value and Kleurnormalisatie also carry `oz-snapshots`; `enforceUserMode` forces
+  nothing for an Onderzoeker any more (`umForced` is false on both viewing pages). A loaded series brings its
+  own display settings, as a loaded recording does. Panels was already hidden on this page.
+- The earlier finding "the result panel shows round 12 while the card numbered 14" came from loading an old
+  file into the page Kalibreren by script, which an Onderzoeker cannot do. In a run recorded on the page the
+  two agree (seen on the device: "kalibratie-versie 14" and "ronde 14").
+- Verified in headless Edge: 1408 checks in 42 runs, all passed (new: test_p17). On the device, 18 checks:
+  as Onderzoeker a staged staircase recorded in real time on Kalibreren (839 frames), Play, a click in the
+  chart and the arrow keys, Meting Voorbereiden refused while playing, Herkalibreer on the played recording
+  (1 circle ok, the save to the card answered in the browser), Play again back to live data; on Meting
+  Bekijken the kind question, the real calibration recording of 2026-08-25 loaded and played, Info, no
+  Herkalibreer; on Snapshots Bekijken the four display groups, Norm AutoCal 1518 g against Raw 32396 for the
+  same circle. As Gebruiker and as Onderzoeker on Patient Meten: no Play, no Laden; a Gebruiker on Meting
+  Bekijken gets the paste field at once and on Snapshots Bekijken only Display.
+- The Onderzoeker manual follows: a step "Kijk de krachttrap na" in the calibration scenario, the kind
+  question and viewing a calibration recording on Meting Bekijken, the display controls on Snapshots
+  Bekijken, and the overview of the sections now shows Kalibreren while the recording plays. The Gebruiker
+  manual needed no change.
+- Still open: snapshots without a patient-ID cannot be loaded by an Onderzoeker.
+
+### Snapshots without a patient-ID for the Onderzoeker, reason for a grayed Raw value Display, new test accounts (2026-11-14)
+Requests of the user.
+- "Het laden van snapshots zonder patient id moet de onderzoeker ook kunnen, op vergelijkbare manier waarop de
+  admin dat kan." On Snapshots Bekijken Laden now asks an Onderzoeker the kind: "Een patient meting" or "Een
+  andere meting" (folder snapshots_andere), the dialog an Admin gets (`sdLoadDialog`, `ozKind`).
+- "Als in Raw value Display radio group grayed is, dan bij muis hoveren in pop-up tekst de reden tonen."
+  `syncRawView` gives the legend and the three labels the reason as tooltip while the group is grayed, with a
+  wait of 0.3 s, and puts the normal explanation back when Sensor Value is Raw again.
+- The user removed the test accounts user_claude and research_claude and made testgebruiker (Gebruiker) and
+  testonderzoeker (Onderzoeker; the message said "rol gebruiker", the device answers role 1). All screenshots
+  of both manuals were made again with these accounts, because the account name shows in the navigation bar.
+- Verified in headless Edge: 1443 checks in 42 runs, all passed. On the device (21 checks): the kind question
+  on Snapshots Bekijken; "Een andere meting" lists the folder (it is empty on this card: "Geen snapshots
+  gevonden op de SD-kaart."), so loading such a file was only tested in the test page; the reason tooltip
+  appears on the grayed radio button itself and on its text; the earlier checks of Play on Kalibreren and of
+  the calibration recording on Meting Bekijken again. All 25 served files equal the source.
+- The Onderzoeker manual follows (Laden on Snapshots Bekijken, the tooltip, where snapshots without a
+  patient-ID can be loaded). The text of the Gebruiker manual did not change.

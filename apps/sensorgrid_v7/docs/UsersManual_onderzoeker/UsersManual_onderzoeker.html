@@ -1334,7 +1334,7 @@ pre[class*="language-"] {
 </tr>
 <tr>
 <td>Meting Bekijken</td>
-<td>Een opgeslagen meting van een patiënt laden en afspelen, en er snapshots van maken.</td>
+<td>Een opgeslagen meting van een patiënt, of een kalibratie-opname, laden en afspelen, en er snapshots van maken.</td>
 </tr>
 <tr>
 <td>Snapshots Bekijken</td>
@@ -1377,7 +1377,11 @@ pre[class*="language-"] {
 <li><p><strong>Klik op Record</strong> en laat daarna de 3D-printer zijn parcours van krachttrapjes afleggen.</p>
 <p><img alt="Een lopende opname op Kalibreren" src="img/opname_loopt.png"></p>
 </li>
-<li><p><strong>Klik op Stop</strong> als de printer klaar is. Op Kalibreren opent er geen venster om op te slaan; u beslist zelf over de volgende twee stappen.</p>
+<li><p><strong>Klik op Stop</strong> als de printer klaar is. Op Kalibreren opent er geen venster om op te slaan; u beslist zelf over de volgende stappen.</p>
+<p><img alt="Na Stop: Play, Opslaan en Herkalibreer druksensoren zijn te gebruiken" src="img/na_stop.png"></p>
+</li>
+<li><p><strong>Kijk de krachttrap na.</strong> Klik op <strong>Play</strong>: de opname van zojuist wordt afgespeeld en de <a href="#grafiek">grafiek</a> verschijnt. Klik op de cirkel van een druksensor waarop gedrukt is. In groen ziet u de kracht van de loadcell, in blauw de druksensor. Een goede trap heeft elf vlakke treden: onbelast, vijf omhoog, vier omlaag en weer onbelast. Klik nog een keer op <strong>Play</strong> om terug te gaan naar de live metingen. Deze stap mag u overslaan.</p>
+<p><img alt="De opname van zojuist afgespeeld op Kalibreren: één krachttrap" src="img/kalibreren_afspelen.png"></p>
 </li>
 <li><p><strong>Klik op Opslaan</strong> in het <a href="#opname-paneel">Opname Paneel</a>. Het venster toont dat het om een kalibratiemeting gaat. Typ zo nodig een aantekening (bijvoorbeeld welk sensorgrid op welke printer lag) en klik op <strong>Opslaan</strong>.</p>
 <p><img alt="Het venster Recording opslaan op de pagina Kalibreren" src="img/kalibratie_recording_opslaan.png"></p>
@@ -1402,7 +1406,7 @@ pre[class*="language-"] {
 </li>
 </ol>
 <p><strong>Met meer printers tegelijk.</strong> Het bovenstaande beschrijft één 3D-printer met één sensorgrid. Het werkt ook met tot vier printers, elk met een eigen sensorgrid. De vier kalibraties worden dan in dezelfde opname tegelijk opgenomen. Dat kan omdat elk sensorgrid aan zijn eigen loadcell is gekoppeld: sensor 1 hoort bij loadcell 1, enzovoort. Kalibreer in stap 3 dan elke loadcell.</p>
-<p><strong>Let op: doe stap 3 tot en met 8 zonder de pagina te verversen of te verlaten.</strong> De kalibratie van de loadcell (Tare en Calibrate) staat tot stap 8 alleen in de browser. Pas Herkalibreer druksensoren zet haar op de SD-kaart. Opent u de pagina opnieuw, dan geldt weer wat op de kaart staat.</p>
+<p><strong>Let op: doe stap 3 tot en met 9 zonder de pagina te verversen of te verlaten.</strong> De kalibratie van de loadcell (Tare en Calibrate) staat tot stap 9 alleen in de browser. Pas Herkalibreer druksensoren zet haar op de SD-kaart. Opent u de pagina opnieuw, dan geldt weer wat op de kaart staat.</p>
 <p><a id="scenario-meten"></a></p>
 <h3 class="atx" id="scenario-2-een-patient-meten">Scenario 2: een patiënt meten</h3>
 <p><em>U gaat de druk meten bij een patiënt. Er zijn twee gangbare opstellingen:</em></p>
@@ -1457,7 +1461,7 @@ pre[class*="language-"] {
 <h3 class="atx" id="scenario-3-een-meting-terugkijken">Scenario 3: een meting terugkijken</h3>
 <p><em>U wilt een eerdere patiëntmeting terugzien, het interessante moment opzoeken en dat vastleggen.</em></p>
 <ol>
-<li><p><strong>Open Meting Bekijken en klik op Laden.</strong> Plak de naam en het patient-ID uit Excel. Onder het veld verschijnen de metingen van deze patiënt, de nieuwste bovenaan, met datum, tijd en grootte.</p>
+<li><p><strong>Open Meting Bekijken en klik op Laden.</strong> Kies <strong>Een patient meting</strong> en plak de naam en het patient-ID uit Excel. Onder het veld verschijnen de metingen van deze patiënt, de nieuwste bovenaan, met datum, tijd en grootte.</p>
 <p><img alt="De lijst met metingen van een patiënt" src="img/recording_laden_lijst.png"></p>
 </li>
 <li><p><strong>Klik op de meting.</strong> Het laden van een lange meting duurt ongeveer tien seconden. Daarna speelt de meting vanzelf af.</p>
@@ -1479,7 +1483,7 @@ pre[class*="language-"] {
 <p><a id="scenario-snapshots"></a></p>
 <h3 class="atx" id="scenario-4-snapshots-terugkijken">Scenario 4: snapshots terugkijken</h3>
 <ol>
-<li><p><strong>Open Snapshots Bekijken en klik op Laden.</strong> Plak de naam en het patient-ID uit Excel en klik in de lijst op de serie.</p>
+<li><p><strong>Open Snapshots Bekijken en klik op Laden.</strong> Kies <strong>Een patient meting</strong>, plak de naam en het patient-ID uit Excel en klik in de lijst op de serie.</p>
 </li>
 <li><p><strong>Blader door de serie</strong> met <strong>Step Forward</strong> en <strong>Step Back</strong>. <strong>Goto First</strong> en <strong>Goto Last</strong> springen naar de eerste en de laatste. Onder de knoppen staat de notitie van de getoonde snapshot.</p>
 <p><img alt="Snapshots Bekijken" src="img/snapshots_bekijken.png"></p>
@@ -1515,7 +1519,7 @@ pre[class*="language-"] {
 </tr>
 <tr>
 <td><a href="#opname-sectie">Opname Sectie</a></td>
-<td>Record, Pause, Stop, Opslaan en <strong>Herkalibreer druksensoren</strong>; na het herkalibreren het <a href="#herkalibratie-paneel">Herkalibratie Paneel</a>.</td>
+<td>Record, Pause, Stop, Play, Pause, Opslaan en <strong>Herkalibreer druksensoren</strong>; tijdens het afspelen de <a href="#tijdschuif">tijdschuif</a> en de <a href="#grafiek">grafiek</a>; na het herkalibreren het <a href="#herkalibratie-paneel">Herkalibratie Paneel</a>.</td>
 </tr>
 <tr>
 <td><a href="#snapshot-sectie">Snapshot Sectie</a></td>
@@ -1532,6 +1536,8 @@ pre[class*="language-"] {
 </tbody></table>
 <p>Wat op deze pagina anders is dan op Patient Meten:</p>
 <ul>
+<li><p><strong>U kunt de opname van zojuist afspelen</strong> met Play, om de krachttrap in de grafiek na te kijken. Tijdens het afspelen toont de pagina de opname en niet wat de sensoren nu meten; Meting Voorbereiden en Record kunnen dan niet. Nog een klik op Play gaat terug naar de live metingen. Een eerder opgeslagen kalibratie-opname laadt u niet hier, maar op <a href="#pagina-bekijken">Meting Bekijken</a>.</p>
+</li>
 <li><p><strong>Na Stop opent er geen venster om op te slaan.</strong> Meestal herkalibreert u eerst. De pagina bewaakt het opslaan wel: bij een nieuwe opname of bij het verlaten van de pagina noemt ze wat u met de opname nog niet gedaan heeft.</p>
 <p><img alt="De vraag bij het verlaten van Kalibreren" src="img/kalibreren_verlaten.png"></p>
 </li>
@@ -1584,7 +1590,7 @@ pre[class*="language-"] {
 <p><img alt="De vraag bij het verlaten van de pagina" src="img/pagina_verlaten.png"></p>
 <p><a id="pagina-bekijken"></a></p>
 <h3 class="atx" id="meting-bekijken">Meting Bekijken</h3>
-<p>Op deze pagina laadt u een opgeslagen patiëntmeting en speelt u die af. De pagina toont nooit wat de sensoren nu meten. Het verloop staat in <a href="#scenario-bekijken">Scenario 3</a>.</p>
+<p>Op deze pagina laadt u een opgeslagen meting en speelt u die af: een patiëntmeting of een kalibratie-opname. De pagina toont nooit wat de sensoren nu meten. Het verloop staat in <a href="#scenario-bekijken">Scenario 3</a>.</p>
 <table>
 <thead>
 <tr>
@@ -1612,7 +1618,17 @@ pre[class*="language-"] {
 <p>Bij het laden neemt de pagina de weergave over waarmee de meting is opgeslagen. Daarna kiest u zelf.</p>
 <p>Laadt u een andere meting terwijl er nog snapshots op de pagina staan, dan verwijdert dat die snapshots. Zijn ze nog niet opgeslagen, dan vraagt de pagina het eerst na:</p>
 <p><img alt="De vraag bij het laden terwijl er nog snapshots zijn" src="img/laden_vervangt_snapshots.png"></p>
-<p>Met Laden haalt u alleen patiëntmetingen op. Een kalibratie-opname kunt u hier niet laden.</p>
+<p><strong>Laden</strong> vraagt eerst wat u wilt laden:</p>
+<p><img alt="De vraag bij Laden op Meting Bekijken" src="img/recording_laden_soort.png"></p>
+<ul>
+<li><p><strong>Een patient meting:</strong> u plakt de naam en het patient-ID en kiest uit de metingen van die patiënt.</p>
+</li>
+<li><p><strong>Een kalibratiemeting:</strong> u kiest uit de opgeslagen kalibratie-opnamen, de nieuwste bovenaan.</p>
+<p><img alt="De lijst met kalibratie-opnamen" src="img/kalibratie_laden_lijst.png"></p>
+</li>
+</ul>
+<p><strong>Een kalibratie-opname terugkijken.</strong> Laad de opname, kies in de Weergave Sectie <strong>Raw</strong> en klik op de cirkel van een druksensor waarop gedrukt is. De grafiek toont dan de krachttrappen van de loadcell (groen) en de reactie van die druksensor (blauw). Herkalibreren kan op deze pagina niet; dat doet u op Kalibreren, met een opname die u daar net heeft gemaakt.</p>
+<p><img alt="Een kalibratie-opname op Meting Bekijken: zes krachttrappen, de vierde op de geselecteerde druksensor" src="img/kalibratie_bekijken.png"></p>
 <p><a id="pagina-snapshots"></a></p>
 <h3 class="atx" id="snapshots-bekijken">Snapshots Bekijken</h3>
 <p>Op deze pagina laadt u een opgeslagen serie snapshots van een patiënt en bladert u erdoor. Het verloop staat in <a href="#scenario-snapshots">Scenario 4</a>.</p>
@@ -1625,7 +1641,7 @@ pre[class*="language-"] {
 </thead>
 <tbody><tr>
 <td><a href="#weergave-sectie">Weergave Sectie</a></td>
-<td>Display (Grays of Colors). Raw value Display staat er wel, maar is hier grijs.</td>
+<td>Raw value Display, Sensor Value, Kleurnormalisatie en Display, zoals op Meting Bekijken. Panels is er niet: zonder Snapshot Sectie heeft deze pagina geen zin.</td>
 </tr>
 <tr>
 <td><a href="#snapshot-sectie">Snapshot Sectie</a></td>
@@ -1636,7 +1652,14 @@ pre[class*="language-"] {
 <td>De vier Sensor Panelen.</td>
 </tr>
 </tbody></table>
-<p>De waarden staan hier altijd in gram (Norm AutoCal) met een vaste kleurschaal (MaxFixed).</p>
+<p><img alt="De Weergave Sectie op Snapshots Bekijken" src="img/weergave_sectie_snapshots.png"></p>
+<p><strong>Laden</strong> vraagt eerst wat u wilt laden:</p>
+<p><img alt="De vraag bij Laden op Snapshots Bekijken" src="img/snapshots_laden_soort.png"></p>
+<ul>
+<li><strong>Een patient meting:</strong> u plakt de naam en het patient-ID en kiest uit de series van die patiënt.</li>
+<li><strong>Een andere meting:</strong> u kiest uit de series die zonder patient-ID zijn opgeslagen (bijvoorbeeld snapshots van de pagina Kalibreren), de nieuwste bovenaan.</li>
+</ul>
+<p>Bij het laden neemt de pagina de weergave over waarmee de serie is opgeslagen. Daarna kiest u zelf, bijvoorbeeld Raw om de ruwe waarden van een snapshot te zien. Een Gebruiker ziet hier alleen Display; voor een Gebruiker staan de waarden altijd in gram met een vaste kleurschaal.</p>
 <p><a id="pagina-home"></a></p>
 <h3 class="atx" id="inloggen-home-en-de-navigatiebalk">Inloggen, Home en de navigatiebalk</h3>
 <p><img alt="De inlogpagina" src="img/inloggen.png"></p>
@@ -1661,7 +1684,7 @@ pre[class*="language-"] {
 <p>Een gebruikersnaam heeft 5 tot 15 tekens en een wachtwoord 5 tot 20. Beide bestaan uit kleine letters, cijfers en de tekens <code>_ ! . ?</code>.</p>
 <p><a id="appendix-a"></a></p>
 <h2 class="atx" id="appendix-a-de-secties-en-panelen-van-de-meetpaginaand39s">Appendix A: de secties en panelen van de meetpagina's</h2>
-<p>De afbeelding toont de pagina Kalibreren na een opname en een herkalibratie. Op deze pagina zijn alle secties aanwezig. De tijdschuif en de grafiek van de Opname Sectie ziet u alleen op Meting Bekijken; ze staan bij <a href="#opname-sectie">A.3</a>.</p>
+<p>De afbeelding toont de pagina Kalibreren terwijl de opname van zojuist wordt afgespeeld, na een herkalibratie. Op deze pagina zijn alle secties aanwezig.</p>
 <p><img alt="De secties van een meetpagina" src="img/secties_overzicht.png"></p>
 <table>
 <thead>
@@ -1678,7 +1701,7 @@ pre[class*="language-"] {
 <td>ja</td>
 <td>ja</td>
 <td>ja</td>
-<td>deels</td>
+<td>ja, zonder Panels</td>
 </tr>
 <tr>
 <td><a href="#voorbereiding-sectie">Voorbereiding Sectie</a></td>
@@ -1728,7 +1751,9 @@ pre[class*="language-"] {
 <p>De Weergave Sectie bepaalt hoe de waarden van de druksensoren worden getoond. Ze verandert niets aan wat er gemeten of opgeslagen wordt. De keuzes worden in de browser onthouden.</p>
 <p><img alt="De Weergave Sectie" src="img/weergave_sectie.png"></p>
 <h4 class="atx" id="raw-value-display">Raw value Display</h4>
-<p>Hoe de ruwe waarde wordt getoond. Deze groep werkt alleen als Sensor Value op <strong>Raw</strong> staat; anders is ze grijs. De <strong>offset</strong> van een druksensor is zijn waarde zonder belasting, gemeten met Meting Voorbereiden.</p>
+<p>Hoe de ruwe waarde wordt getoond. Deze groep werkt alleen als Sensor Value op <strong>Raw</strong> staat; anders is ze grijs. Houdt u de muis boven de grijze groep, dan verschijnt de reden:</p>
+<p><img alt="De uitleg bij een grijze groep Raw value Display" src="img/raw_value_display_grijs.png"></p>
+<p>Werkt de groep, dan kiest u uit drie weergaven. De <strong>offset</strong> van een druksensor is zijn waarde zonder belasting, gemeten met Meting Voorbereiden.</p>
 <ul>
 <li><strong>Origineel:</strong> de ruwe waarde zelf.</li>
 <li><strong>Met offset afgetrokken:</strong> de ruwe waarde min de offset. Zonder belasting is dat 0. Na Meting Voorbereiden springt de keuze vanzelf van Origineel hierheen.</li>
@@ -1753,7 +1778,7 @@ pre[class*="language-"] {
 <li><strong>Colors:</strong> kleur, van grijs via blauw, groen en geel naar rood (hoog).</li>
 </ul>
 <h4 class="atx" id="panels">Panels</h4>
-<p>Met de vinkjes verbergt u secties die u niet nodig heeft: <strong>Snapshots</strong> de Snapshot Sectie, <strong>Stoplichten</strong> de Stoplicht Sectie en <strong>Sensor View</strong> de Sensoren Sectie. Welke vinkjes er zijn, hangt af van de pagina.</p>
+<p>Met de vinkjes verbergt u secties die u niet nodig heeft: <strong>Snapshots</strong> de Snapshot Sectie, <strong>Stoplichten</strong> de Stoplicht Sectie en <strong>Sensor View</strong> de Sensoren Sectie. Welke vinkjes er zijn, hangt af van de pagina. Op Snapshots Bekijken is de groep er niet.</p>
 <p><a id="voorbereiding-sectie"></a></p>
 <h3 class="atx" id="a2-voorbereiding-sectie">A.2 Voorbereiding Sectie</h3>
 <p><img alt="De Voorbereiding Sectie" src="img/voorbereiding_sectie.png"></p>
@@ -1768,7 +1793,7 @@ pre[class*="language-"] {
 </ul>
 <p>De meldingen die uw aandacht vragen:</p>
 <ul>
-<li><p><strong>"Meting niet voorbereid":</strong> geen enkele sensor meet. Er is niets gemeten en Record blijft grijs. Kijk naar de stoplichten.</p>
+<li><p><strong>"Meting niet voorbereid":</strong> geen enkele sensor meet. Er is niets gemeten en Record blijft grijs. Kijk naar de stoplichten. Dezelfde melding, met een andere uitleg, krijgt u op Kalibreren als u de opname aan het afspelen bent: voorbereiden kan alleen met live metingen. Klik dan eerst op Play om het afspelen te stoppen.</p>
 </li>
 <li><p><strong>"Voorbereiding mislukt"</strong> (alleen op Kalibreren): een sensorgrid meet wel, maar zijn loadcell niet. De melding noemt welke loadcell ontbreekt. Record blijft grijs.</p>
 <p><img alt="De voorbereiding mislukt op Kalibreren omdat een loadcell ontbreekt" src="img/voorbereiding_mislukt.png"></p>
@@ -1782,9 +1807,9 @@ pre[class*="language-"] {
 <p>De knop <strong>Kalibratie Details</strong> toont wat de pagina bij het openen van de SD-kaart heeft geladen: wanneer de kalibratie op de kaart is gezet, per sensor hoeveel druksensoren gekalibreerd zijn en wanneer voor het laatst, en per loadcell de tarra, de schaal en het tijdstip van de laatste Tare of Calibrate. Kon iets niet worden geladen, dan staat dat er ook; de pagina meldt dat bij het openen al met "Kalibratie niet geladen".</p>
 <p><a id="opname-sectie"></a></p>
 <h3 class="atx" id="a3-opname-sectie">A.3 Opname Sectie</h3>
-<p>De Opname Sectie bestaat uit het Opname Paneel en, afhankelijk van de pagina, de tijdschuif en de grafiek (Meting Bekijken) of het Herkalibratie Paneel (Kalibreren, na een herkalibratie).</p>
+<p>De Opname Sectie bestaat uit het Opname Paneel, tijdens het afspelen de tijdschuif en de grafiek (Meting Bekijken en Kalibreren), en na een herkalibratie het Herkalibratie Paneel (Kalibreren).</p>
 <p><img alt="De Opname Sectie op Meting Bekijken: het Opname Paneel, de tijdschuif en de grafiek" src="img/meting_bekijken_opname_sectie.png"></p>
-<p><img alt="De Opname Sectie op Kalibreren na een herkalibratie: het Opname Paneel en het Herkalibratie Paneel" src="img/opname_sectie_kalibreren.png"></p>
+<p><img alt="De Opname Sectie op Kalibreren, tijdens het afspelen en na een herkalibratie: daaronder ook het Herkalibratie Paneel" src="img/opname_sectie_kalibreren.png"></p>
 <p><a id="opname-paneel"></a></p>
 <h4 class="atx" id="opname-paneel">Opname Paneel</h4>
 <p>Opnemen (Kalibreren en Patient Meten):</p>
@@ -1795,29 +1820,31 @@ pre[class*="language-"] {
 <li><strong>Opslaan</strong> slaat de opname op de SD-kaart op. Wat al op de kaart staat, kan niet nog een keer worden opgeslagen.</li>
 <li><strong>Herkalibreer druksensoren</strong> (alleen Kalibreren): zie <a href="#appendix-d">Appendix D</a>.</li>
 </ul>
-<p>Afspelen (Meting Bekijken):</p>
+<p>Afspelen (Meting Bekijken, en op Kalibreren de opname van zojuist):</p>
 <ul>
-<li><strong>Laden</strong> haalt een meting van een patiënt van de SD-kaart.</li>
-<li><strong>Play</strong> speelt de meting af vanaf het begin; aan het einde begint ze opnieuw. Een klik op Play tijdens het afspelen stopt het afspelen.</li>
-<li><strong>Pause</strong> zet het afspelen stil en gaat weer verder.</li>
+<li><strong>Laden</strong> (Meting Bekijken) haalt een patiëntmeting of een kalibratie-opname van de SD-kaart; zie <a href="#pagina-bekijken">Meting Bekijken</a>.</li>
+<li><strong>Play</strong> speelt de opname af vanaf het begin; aan het einde begint ze opnieuw. Een klik op Play tijdens het afspelen stopt het afspelen. Op Kalibreren toont de pagina daarna weer de live metingen.</li>
+<li><strong>Pause</strong> zet het afspelen stil en gaat weer verder. Op Kalibreren staan er twee knoppen Pause: de linker hoort bij Record, de rechter bij Play.</li>
 </ul>
 <p>Verder in het paneel:</p>
 <ul>
 <li><p><strong>De tekst naast de knoppen</strong> toont de stand: Ready, Recording, Paused, Stopped of Playing, met het aantal metingen (frames). Er zijn ongeveer tien metingen per seconde. Bij een kalibratie-opname waarmee is geherkalibreerd staat erachter "kalibratie-opname" met het tijdstip.</p>
 </li>
-<li><p><strong>sensor_val</strong> en <strong>loadcell_val</strong> (Meting Bekijken) zijn de waarden van de geselecteerde druksensor en van de loadcell op het getoonde moment.</p>
+<li><p><strong>sensor_val</strong> en <strong>loadcell_val</strong> (tijdens het afspelen) zijn de waarden van de geselecteerde druksensor en van de loadcell op het getoonde moment.</p>
 </li>
 <li><p><strong>Info</strong> toont de soort meting, het patient-ID en de aantekening, en of Norm AutoCal de waarden corrigeert met de voorbereiding van die opname. De knop verschijnt zodra de opname is opgeslagen of geladen.</p>
 <p><img alt="Het venster Recording info" src="img/recording_info.png"></p>
 </li>
-<li><p><strong>Zoom</strong> (Meting Bekijken) stelt in hoe ver de rechter grafiek is ingezoomd.</p>
+<li><p><strong>Zoom</strong> (tijdens het afspelen) stelt in hoe ver de rechter grafiek is ingezoomd.</p>
 </li>
-<li><p><strong>y-clip</strong> (Meting Bekijken, als Sensor Value op Norm AutoCal staat) begrenst de verticale as van de grafiek tussen de twee ingevulde waarden, zodat een uitschieter de rest niet platdrukt. Beide lijnen delen dan dezelfde as, in gram.</p>
+<li><p><strong>single y-axis</strong> (Kalibreren, tijdens het afspelen, als Sensor Value op Norm AutoCal staat) zet beide lijnen van de grafiek op dezelfde verticale as, in gram. Op Meting Bekijken staat dit bij Norm AutoCal altijd aan.</p>
+</li>
+<li><p><strong>y-clip</strong> (bij single y-axis) begrenst die gezamenlijke as tussen de twee ingevulde waarden, zodat een uitschieter de rest niet platdrukt.</p>
 </li>
 </ul>
 <p><a id="tijdschuif"></a></p>
 <h4 class="atx" id="tijdschuif">Tijdschuif</h4>
-<p>De schuif onder het paneel verschijnt op Meting Bekijken zodra een meting is geladen. Verslepen springt naar dat moment in de meting.</p>
+<p>De schuif onder het paneel verschijnt tijdens het afspelen. Verslepen springt naar dat moment in de opname.</p>
 <p><a id="grafiek"></a></p>
 <h4 class="atx" id="grafiek">Grafiek</h4>
 <p><img alt="De grafiek van een meting" src="img/meting_bekijken_grafiek.png"></p>
@@ -1828,7 +1855,7 @@ pre[class*="language-"] {
 <li><strong>Pijltjestoetsen:</strong> na een klik in de grafiek gaat pijl rechts één meting verder en pijl links één meting terug. Met Shift ingedrukt zijn het er tien. De pijltjestoetsen werken ook als de tijdschuif is aangeklikt. Staat de cursor in een invoerveld of op een keuzerondje, dan doen ze daar hun gewone werk; klik dan eerst in de grafiek.</li>
 <li><strong>Een andere druksensor bekijken:</strong> klik op de cirkel daarvan.</li>
 </ul>
-<p>De grafiek is er alleen op Meting Bekijken, zodra een meting is geladen en er een druksensor is geselecteerd; bij het afspelen kiest de pagina er zelf een. Op Kalibreren en Patient Meten kunt u een opname niet afspelen en is er dus geen grafiek.</p>
+<p>De grafiek is er tijdens het afspelen, als er een druksensor is geselecteerd; bij Play kiest de pagina er zelf een als u dat nog niet deed. Dat is op Meting Bekijken en, voor de opname van zojuist, op Kalibreren. Op Patient Meten kunt u een opname niet afspelen en is er dus geen grafiek.</p>
 <p><a id="herkalibratie-paneel"></a></p>
 <h4 class="atx" id="herkalibratie-paneel">Herkalibratie Paneel</h4>
 <p>Het paneel onder de grafiek verschijnt na <strong>Herkalibreer druksensoren</strong>. Het toont de kalibratieronde met het tijdstip, en per sensorgrid ("Module") hoeveel druksensoren <strong>ok</strong> zijn, hoeveel zijn <strong>overgeslagen</strong> en hoeveel <strong>niet belast</strong> waren. <strong>Details</strong> toont per druksensor de uitkomst; <strong>Sluiten</strong> verbergt het paneel. De uitleg staat in <a href="#appendix-d">Appendix D</a>.</p>
@@ -1850,7 +1877,7 @@ pre[class*="language-"] {
 <p><img alt="De vraag bij het opslaan van snapshots" src="img/snapshots_opslaan_vraag.png"></p>
 <ul>
 <li><strong>Ja:</strong> u plakt de naam en het patient-ID. De serie komt bij de metingen van die patiënt.</li>
-<li><strong>Nee:</strong> de serie wordt zonder patient-ID bewaard. Zie <a href="#appendix-c">Appendix C</a>: zulke series kunt u via de website niet meer laden; u heeft dan de kopie op uw laptop.</li>
+<li><strong>Nee:</strong> de serie wordt zonder patient-ID bewaard. U laadt haar later op Snapshots Bekijken met <strong>Een andere meting</strong>.</li>
 <li><strong>Afbreken:</strong> er wordt niets opgeslagen.</li>
 </ul>
 <p>Een Gebruiker krijgt deze vraag niet: bij een Gebruiker zijn snapshots altijd van een patiënt.</p>
@@ -1861,7 +1888,7 @@ pre[class*="language-"] {
 <p>Bladeren (Snapshots Bekijken):</p>
 <p><img alt="De Snapshot Sectie op Snapshots Bekijken" src="img/snapshots_bekijken_sectie.png"></p>
 <ul>
-<li><strong>Laden</strong> haalt een serie van een patiënt van de SD-kaart.</li>
+<li><strong>Laden</strong> haalt een serie van de SD-kaart: van een patiënt, of een serie zonder patient-ID; zie <a href="#pagina-snapshots">Snapshots Bekijken</a>.</li>
 <li><strong>Step Back</strong> en <strong>Step Forward</strong> gaan één snapshot terug of verder; <strong>Goto First</strong> en <strong>Goto Last</strong> naar de eerste of de laatste.</li>
 <li><strong>Index:</strong> het nummer van de getoonde snapshot; de eerste is 0.</li>
 <li><strong>Notitie bij deze snapshot:</strong> de notitie die bij het maken is getypt. Hier kunt u haar lezen, niet wijzigen.</li>
@@ -1938,7 +1965,7 @@ pre[class*="language-"] {
 <h4 class="atx" id="paneel-van-de-geselecteerde-sensor">Paneel van de geselecteerde sensor</h4>
 <p><img alt="Het paneel van de geselecteerde sensor" src="img/geselecteerde_sensor_paneel.png"></p>
 <ul>
-<li><strong>kalibratie_check:</strong> zolang u de knop ingedrukt houdt, tonen de cirkels van de geselecteerde sensor het nummer van hun kalibratieronde, met een kleur. Zie <a href="#scenario-kalibreren">Scenario 1, stap 9</a> en <a href="#appendix-d">Appendix D</a>.</li>
+<li><strong>kalibratie_check:</strong> zolang u de knop ingedrukt houdt, tonen de cirkels van de geselecteerde sensor het nummer van hun kalibratieronde, met een kleur. Zie <a href="#scenario-kalibreren">Scenario 1, stap 10</a> en <a href="#appendix-d">Appendix D</a>.</li>
 <li><strong>Enable Sensor</strong> (Kalibreren en Patient Meten): haalt u het vinkje weg, dan doet deze sensor niet meer mee. Hij wordt niet getoond, niet voorbereid en niet opgenomen. Het paneel toont dan "Disabled".</li>
 </ul>
 <p>Een klik op het paneel naast de knoppen maakt de selectie ongedaan.</p>
@@ -2044,16 +2071,17 @@ pre[class*="language-"] {
 <ul>
 <li><strong>Datum en tijd</strong> in de naam zijn die van het opslaan, in de vorm <code>2026-11-14T13-27-05</code>.</li>
 <li><strong>Een bestand op de kaart wordt nooit overschreven.</strong> Opnieuw opslaan van dezelfde opname of serie kan niet. Alleen de twee bestanden van de geldende kalibratie worden vervangen; de vorige versie blijft ernaast staan.</li>
-<li><strong>Laden</strong> haalt op de meetpagina's alleen de bestanden van een patiënt op. Een kalibratie-opname en snapshots zonder patiënt kunt u als Onderzoeker via de website niet laden; daarvoor is de kopie op uw laptop, of een Admin.</li>
+<li><strong>Laden</strong> haalt de bestanden van een patiënt op en daarnaast, op Meting Bekijken, een kalibratie-opname en, op Snapshots Bekijken, snapshots zonder patient-ID.</li>
 </ul>
 <p><a id="appendix-d"></a></p>
 <h2 class="atx" id="appendix-d-herkalibreren-in-detail">Appendix D: herkalibreren in detail</h2>
 <h3 class="atx" id="wat-de-opname-moet-bevatten">Wat de opname moet bevatten</h3>
 <p>Herkalibreer druksensoren zoekt per druksensor een <strong>trap van elf treden</strong> in de kracht van de loadcell: onbelast, vijf treden omhoog, vier treden omlaag en weer onbelast. De treden moeten minstens 200 g van elkaar liggen en elk lang genoeg duren om vlak te zijn. Uit de vijf krachtniveaus en het nulpunt volgen zes punten ("knopen") die samen de kalibratie van die druksensor vormen: bij welke ruwe waarde hoort welk aantal gram.</p>
-<p><img alt="Een kalibratie-opname: in groen de kracht van de loadcell, in blauw één druksensor" src="img/kalibratie_opname_grafiek.png"></p>
-<p>In de afbeelding staan zes trappen achter elkaar, één per druksensor. De blauwe lijn volgt alleen de vierde trap: dat is het moment waarop de printer op die druksensor drukte. Deze grafiek dient hier als illustratie; op de pagina Kalibreren kunt u een opname niet afspelen en ziet u haar dus niet.</p>
+<p><img alt="Eén krachttrap: in groen de kracht van de loadcell, in blauw de druksensor waarop gedrukt wordt" src="img/kalibratie_opname_grafiek.png"></p>
+<p>Deze grafiek ziet u op Kalibreren door na Stop op <strong>Play</strong> te klikken (<a href="#scenario-kalibreren">Scenario 1, stap 7</a>). Een eerder opgeslagen kalibratie-opname bekijkt u op <a href="#pagina-bekijken">Meting Bekijken</a>. Daar ziet een opname van zes druksensoren er zo uit: zes trappen achter elkaar, waarbij de blauwe lijn alleen de trap volgt waarin de printer op de geselecteerde druksensor drukte.</p>
+<p><img alt="Een kalibratie-opname van zes druksensoren" src="img/kalibratie_bekijken.png"></p>
 <h3 class="atx" id="wanneer-de-knop-te-gebruiken-is">Wanneer de knop te gebruiken is</h3>
-<p>De knop is te gebruiken als de opname gestopt is en er voor minstens één druksensor een geldige trap in zit. Is de knop grijs, dan zegt de pagina waarom als u de muis erboven houdt:</p>
+<p>De knop is te gebruiken als de opname gestopt is of wordt afgespeeld, en er voor minstens één druksensor een geldige trap in zit. Is de knop grijs, dan zegt de pagina waarom als u de muis erboven houdt:</p>
 <p><img alt="De uitleg bij een grijze knop Herkalibreer druksensoren" src="img/herkalibreer_grijs.png"></p>
 <table>
 <thead>
@@ -2127,7 +2155,7 @@ pre[class*="language-"] {
 <p>Verschijnt <strong>Kalibratie niet opgeslagen</strong>, dan geldt de nieuwe kalibratie alleen in deze browser. Bij het opnieuw openen van de pagina wordt weer geladen wat op de kaart staat. Meld dit aan een Admin.</p>
 <h3 class="atx" id="kalibratierondes-en-kalibratie_check">Kalibratierondes en kalibratie_check</h3>
 <p>Elke herkalibratie die iets wijzigt, is een nieuwe <strong>ronde</strong> met een oplopend nummer. Elke druksensor onthoudt het nummer van de ronde waarin hij voor het laatst is gelukt. kalibratie_check vergelijkt dat met de laatste ronde: groen is gelijk, oranje is één ronde achter, rood twee of meer, zwart is nooit gekalibreerd.</p>
-<p>Het nummer van de ronde wordt bepaald bij het opslaan op de kaart. Het nummer in de melding <strong>Kalibratie opgeslagen</strong> is daarom leidend; het Herkalibratie Paneel kan een ander, voorlopig nummer tonen.</p>
+<p>Het nummer van de ronde wordt bepaald bij het opslaan op de kaart. Het nummer in de melding <strong>Kalibratie opgeslagen</strong> is daarom leidend.</p>
 <p><a id="appendix-e"></a></p>
 <h2 class="atx" id="appendix-e-als-iets-niet-gaat-zoals-verwacht">Appendix E: als iets niet gaat zoals verwacht</h2>
 <table>

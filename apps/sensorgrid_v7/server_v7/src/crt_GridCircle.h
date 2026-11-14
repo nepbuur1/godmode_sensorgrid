@@ -140,11 +140,25 @@ namespace crt
       recolorAll();
       updateRecChart();
     }
-    // De keuze werkt alleen onder Sensor Value = Raw; anders zijn de radiobuttons grijs.
+    // De keuze werkt alleen onder Sensor Value = Raw; anders zijn de radiobuttons grijs. Dan
+    // toont de tooltip van de groep en van elke keuze (data-tip, grid.html) na RAW_VIEW_TIP_MS
+    // waarom, in plaats van de gewone uitleg van die keuze; die komt terug zodra de groep werkt.
+    const RAW_VIEW_OFF_TIP = "Raw value Display werkt alleen als Sensor Value op Raw staat. " +
+      "Nu staat Sensor Value op een Norm-weergave: de cirkels tonen grammen in plaats van de ruwe waarde.";
+    const RAW_VIEW_TIP_MS = 300;
     function syncRawView() {
-      document.querySelectorAll('input[name="rawView"]').forEach(r => {
+      const off = (calMode !== "raw");
+      const radios = document.querySelectorAll('input[name="rawView"]');
+      radios.forEach(r => {
         r.checked = (r.value === rawView);
-        r.disabled = (calMode !== "raw");
+        r.disabled = off;
+      });
+      if (radios.length === 0) return;
+      const group = radios[0].closest("fieldset");
+      [group.querySelector("legend")].concat([...group.querySelectorAll("label")]).forEach(el => {
+        if (el.dataset.tipOwn === undefined) el.dataset.tipOwn = el.dataset.tip || "";   // de gewone uitleg
+        el.dataset.tip = off ? RAW_VIEW_OFF_TIP : el.dataset.tipOwn;
+        if (off) el.dataset.tipMs = RAW_VIEW_TIP_MS; else delete el.dataset.tipMs;
       });
     }
     function setRawView(v) {
