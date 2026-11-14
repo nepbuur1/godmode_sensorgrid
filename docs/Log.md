@@ -1887,3 +1887,98 @@ to COM5.
   1 s longer than without the limit; a second client saw 9.8 s. All 21 served files equal the source.
 - Open: whether the user's stall returns, and how long it then lasts (that is now the length of the disturbance
   itself). If it does: Chrome's own network log (chrome://net-export) of the user's Chrome.
+
+### The answer with the measurements from a fixed buffer; heap figures (2026-11-14)
+- Question of the user: could the stall have been the garbage collector, and should everything in the path of
+  the sensor updates (10 times per second) not be preallocated?
+- The garbage collector: no. The log shows a request that failed after 19.9 s (a pause of the script cannot make
+  a request fail), the page reacted during the stall (Meting Voorbereiden answered at once), and the server and
+  the sensor have no garbage collector.
+- Dynamic memory in the measuring path: the sensor and the reception on the server use fixed buffers. The
+  exception was the answer of /api/allmeasurements, put together with `String` (hundreds of small allocations
+  per request). Now built in a fixed buffer (`allMeasBuf`, `jsonText` / `jsonUInt` / `jsonInt`) and sent with
+  `send_P`. Not changed: the allocations of the Arduino WebServer itself per request.
+- New in the answer: `heap`, `heapBlock`, `heapMin`. The ? dialog of the status bar shows them, with the figures
+  of the first answer since the page opened, and every stall entry carries them.
+- Whether the heap fragmented before this change was not measured (there was no way to read it).
+- Verified in headless Edge: the stall-log test (41 checks, now with the memory line), plus the status test.
+- Verified on the device (COM5, flashed 10:34): 1358 answers in 150 s at 10 per second, all valid (the fields,
+  128 whole values for the sending sensor, Content-Length right), mean 25 ms; free heap 186 kB and largest block
+  124 kB at the start and at the end; the memory line in the ? dialog; all 21 served files equal the source.
+
+### Documentation moved; user manual for the role Gebruiker (2026-11-14)
+- Request of the user: the folder `apps/sensorgrid_v7/doc` becomes `apps/sensorgrid_v7/docs/sensorgrid_v7`
+  (the developer document with its img and mermaid folders), and next to it comes
+  `apps/sensorgrid_v7/docs/UsersManual_gebruiker`: how a Gebruiker uses the website as a whole and each page,
+  with scenarios as the thread.
+- Moved with a plain move (nothing staged). No file referred to the old path; the image link inside the document
+  is relative and still holds. The apps keep their own `doc` folders (sensor_v7, server_v7, client_v7).
+- The manual (`UsersManual_gebruiker.md`, Dutch): what is needed, the website in short, four scenarios for the
+  whole (measure and save, view a measurement, view snapshots, first login), then every page with its parts and
+  small scenarios, the paste field for name and patient-ID, and a table of what to do when something goes wrong.
+- 19 screenshots in its `img` folder, made on the device (COM5) logged in as the test Gebruiker, in headless
+  Edge. For Patient Meten the status of the four sensors was staged in the page (the device had one stub sensor);
+  everything else is the real page. Meting Bekijken and Snapshots Bekijken show files of test patient zzz-1 from
+  the card. Nothing was saved on the card.
+- Every statement in the manual was taken from the pages as a Gebruiker sees them (the texts of the dialogs were
+  read from the device) or from the code. One thing found on the way: a Gebruiker who answers "Nee" to "Is dit
+  een patient-meting?" saves the snapshots in snapshots_andere, which a Gebruiker cannot load again (the server
+  lets a Gebruiker read patientmetingen only). The manual says so; the behaviour was not changed.
+
+### Oeps page, silent connections, snapshots of a Gebruiker, arrow keys, manual for the Onderzoeker (2026-11-14)
+Requests of the user after reading the Gebruiker manual, and what came out of them.
+- Snapshots of a Gebruiker: "als de gebruiker-rol iets opslaat, zijn dat altijd patient-metingen". For role 0
+  `miAskSnapKind` opens the patient dialog at once; an Onderzoeker and an Admin keep the question (on Kalibreren
+  snapshots do not belong to a patient).
+- WiFi password: not in the manuals; they say it can be asked from the developers.
+- "Af en toe kom ik bij het navigeren op de grid view uit." Reproduced with headless Chrome clicking through
+  the pages on the device: now and then `/account.js` (the last script of the page) got no connection
+  (`ERR_CONNECTION_TIMED_OUT` after 21 s). The page then stays empty, with only Home in the navigation bar and
+  the tab title "ESP32-S3 Grid View". It happened right after the rounds in which the test left a page 0.3 s
+  after the click, so while the page was still loading.
+- The page guard (`crt_PageGuard.h`): an inline script in the head of every page except the login page sends
+  the browser to the new page `/oeps` ("Oeps, het navigeren mislukte. Klik op Home om te herstellen.") when a
+  script or stylesheet fails, when the page is not built after 25 s, or when `/api/me` gives no answer. Not
+  once the page is built (it may hold unsaved data). `accNoServer` now uses it (the message with "Opnieuw
+  proberen" is gone). Each time is noted in the browser and shown in the ? of the status bar.
+  - First attempt: draw the message in the broken page after `window.stop()`. In headless Chrome that page was
+    never drawn (no animation frame, a screenshot timed out). Hence a page of its own.
+  - First limit 15 s. The guard then came before the browser gave up on the connection (21 s); the attempt lived
+    on in the browser and failed a file of the next page 2 s after the click. Hence 25 s.
+- The cause (`crt_SilentDropWebServer.h`): the Arduino WebServer waits up to 5 s for a request on a connection
+  it accepted and serves nothing else meanwhile. Connections the browser leaves unused (clicking on while a page
+  loads) each held it for 5 s. The server now drops a connection without a request after 0.3 s and counts them
+  (`silentDrops` in `/api/allmeasurements`, shown in the ? of the status bar). That this is the same mechanism
+  as the 20 s stall of the live data the user saw on 2026-11-13 is likely but was not measured.
+- Measured on the device, same test (100 navigations, every fifth leaving after 0.3 s), one run each: before,
+  9 pages that did not arrive in 97 navigations; after, none. In both runs one page failed with
+  `ERR_NO_BUFFER_SPACE` on a script 0.3 s after the click, an error of the pc itself; the guard caught it and
+  Home recovered.
+- Arrow keys in a played recording: the user remembered them ("na klikken in de grafiek ... met SHIFT voor
+  versnelling"); they did not exist in this code. Added (`recKeyDown`): left / right one frame, with Shift ten.
+- Verified in headless Edge: 1364 checks in 38 runs, all passed (new: test_p16 for the keys, the snapshot
+  dialog per role, the guard and its log). On the device: the guard in 36 checks for both test accounts (a file
+  refused, a file that never arrives, no answer on `/api/me`, Home recovers, the log); the arrow keys with real
+  key presses in Meting Bekijken for both roles; snapshots Opslaan of a Gebruiker opens the patient dialog at
+  once; all 25 served files equal the source.
+- The manuals. New: `apps/sensorgrid_v7/docs/UsersManual_onderzoeker` (54 screenshots), written from the
+  practice the user described: calibrating with the modified 3D printer, measuring a patient, viewing a
+  measurement, viewing snapshots, accounts; then per page what is on it; appendices for every section and
+  panel, the paste field and test patients, where files go, recalibration in detail, and what to do when
+  something goes wrong. The text links to the appendices. `UsersManual_gebruiker` was rewritten as its subset
+  (34 screenshots).
+  - The names of the sections (Weergave, Voorbereiding, Opname, Snapshot, Stoplicht, Sensoren) are used in the
+    manuals only; the pages themselves do not show them.
+  - Screenshots: headless Edge on the device with the two test accounts. Live measurements are staged in the
+    browser (four sensors with loadcells; for Patient Meten also a calibration for every circle). The
+    calibration recording is a real one from the card (kalibraties, 2026-08-25); Meting Bekijken and Snapshots
+    Bekijken show files of test patient zzz-1. The list of accounts shows made-up names. Every save was
+    answered in the browser: nothing was written to the card.
+- Found while writing, not changed:
+  - On Kalibreren an Onderzoeker cannot play the recording (no Play button there), so the chart with the force
+    staircase is never visible to an Onderzoeker; a calibration recording and snapshots without a patient-ID
+    cannot be loaded by an Onderzoeker either (Laden offers patient measurements only).
+  - The result panel of Herkalibreer shows the round number of the browser ("kalibratie-versie 12") while the
+    card numbered the round 14 in the same run; the message "Kalibratie opgeslagen" has the right one.
+  - On Snapshots Bekijken an Onderzoeker sees the group Raw value Display, which is always grayed there.
+  - The user wrote "pylotte"; the manuals use "pelotte".

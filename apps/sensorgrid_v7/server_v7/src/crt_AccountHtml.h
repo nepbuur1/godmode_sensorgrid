@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "crt_PageGuard.h"
+
 namespace crt
 {
 	const char ACCOUNT_CSS[] = R"rawliteral(
@@ -173,26 +175,23 @@ namespace crt
       return undefined;
     }
     // De pagina kan niet worden opgebouwd (geen antwoord van het device, of een fout in accPage):
-    // dat melden, in plaats van een pagina te tonen die niet bij de rol past.
-    function accNoServer() {
-      if (document.getElementById('accNoServer')) return;
-      const d = document.createElement('div');
-      d.id = 'accNoServer';
-      d.style.cssText = 'position:fixed;inset:0;z-index:3000;background:#fff;color:#222;display:flex;flex-direction:column;' +
-        'align-items:center;justify-content:center;gap:1rem;font-family:sans-serif;padding:1rem;text-align:center';
-      d.innerHTML = '<p>De pagina kon niet volledig worden geladen: geen (volledig) antwoord van het device.</p>' +
-        '<button onclick="location.reload()" style="padding:.5rem 1.2rem;font-size:1rem;cursor:pointer">Opnieuw proberen</button>';
-      document.body.appendChild(d);
+    // naar de pagina /oeps via de paginawacht (sgOops, crt_PageGuard.h, in de <head> van elke
+    // pagina behalve de login-pagina), in plaats van een pagina die niet bij de rol past.
+    function accNoServer(why) {
+      if (typeof sgOops === 'function') sgOops(why);
     }
     document.addEventListener('DOMContentLoaded', () => {
       accFetchMe().then(me => {
         // de login-pagina werkt ook zonder dit antwoord
-        if (me === undefined && location.pathname !== '/login') { accNoServer(); return; }
+        if (me === undefined && location.pathname !== '/login') { accNoServer('geen antwoord van het meetsysteem op de vraag wie er is ingelogd'); return; }
         if (me && !me.mustChange) { umRender(me); navRender(me); }
         try {
-          if (typeof window.accPage === 'function') window.accPage(me || null);
+          if (typeof window.accPage === 'function') {
+            window.accPage(me || null);
+            window.sgPageOk = true;   // de pagina is opgebouwd: de paginawacht doet niets meer
+          }
         } catch (e) {
-          accNoServer();
+          accNoServer('fout bij het opbouwen van de pagina: ' + e.message);
           throw e;
         }
       });
@@ -310,6 +309,7 @@ namespace crt
   <meta charset="utf-8" />
   <title>Mijn account</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+)rawliteral" CRT_PAGE_GUARD R"rawliteral(
   <link rel="stylesheet" href="/account.css">
   <script src="/account.js"></script>
 </head>
@@ -399,6 +399,7 @@ namespace crt
   <meta charset="utf-8" />
   <title>Account aanmaken</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+)rawliteral" CRT_PAGE_GUARD R"rawliteral(
   <link rel="stylesheet" href="/account.css">
   <script src="/account.js"></script>
 </head>
@@ -502,6 +503,7 @@ namespace crt
   <meta charset="utf-8" />
   <title>Accounts beheren</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+)rawliteral" CRT_PAGE_GUARD R"rawliteral(
   <link rel="stylesheet" href="/account.css">
   <script src="/account.js"></script>
 </head>

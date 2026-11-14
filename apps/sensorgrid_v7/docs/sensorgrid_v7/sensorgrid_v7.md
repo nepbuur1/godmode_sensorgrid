@@ -3,6 +3,12 @@
 ## Summary
 A polling-based sensor grid system consisting of five ESP32-S3 devices communicating wirelessly via ESP-NOW. Unlike sensorgrid_v1 where sensors broadcast freely, in v7 the server controls all communication: it discovers sensors, registers them, and then polls each sensor in round-robin order for data. This eliminates collision risk when using many sensors or large data packets. Compared to v4, this version supports 3 physical sensors (up from 2) and uses a new device assignment: the server and client have moved to ACM3 and ACM2 respectively, and the third sensor connects via a CP210x USB-to-UART bridge on /dev/ttyUSB0.
 
+**Where the documentation is** (since 2026-11-14), in `apps/sensorgrid_v7/docs/`:
+- `sensorgrid_v7/`: this document for developers (how the parts work together, building, maintenance), with `img/` and `mermaid/`. The apps have their own documents in `sensor_v7/doc`, `server_v7/doc` and `client_v7/doc`.
+- `UsersManual_onderzoeker/`: the manual for the role Onderzoeker (`UsersManual_onderzoeker.md`, in Dutch, with screenshots in `img/`). Part 1 follows scenarios (calibrating with the 3D printer, measuring a patient, viewing a measurement, viewing snapshots, accounts), part 2 lists per page what is on it, and the appendices explain every part of the measuring pages. The manuals call those parts *secties*, top to bottom: Weergave, Voorbereiding, Opname, Snapshot, Stoplicht, Sensoren; the text links to them.
+- `UsersManual_gebruiker/`: the manual for the role Gebruiker (`UsersManual_gebruiker.md`), a subset of the Onderzoeker manual with the same structure and its own screenshots (a Gebruiker sees less).
+- When a page changes for a role, its manual and screenshots have to follow. The screenshots show staged measurements and the files of test patient zzz-1; the WiFi password is not in the manuals on purpose (readers ask the developers).
+
 ## System Object Model
 
 ![sensorgrid_v7 object model](img/sensorgrid_v7_object_model.svg)
@@ -225,15 +231,25 @@ The server serves every page itself (WiFi `SCOLIOSE`, http://192.168.4.1). Each 
 | `/grid` | Grid View; for a Gebruiker or Onderzoeker with `?mode=meten\|bekijken\|snapshots`, for an Onderzoeker also `kalibreren` | login |
 | `/account` | Mijn account | login |
 | `/account_aanmaken`, `/accounts_beheren` | Account aanmaken, Accounts beheren | Admin, Onderzoeker |
+| `/oeps` | "Oeps, het navigeren mislukte" with a button to Home; where the page guard sends a page that did not arrive in full | open |
 | `/test` | Sensormetingen (the former home page) | open, not linked anywhere |
 
 Without a login, `/` and `/grid` redirect to `/login`. The measurement APIs (`/api/sensors`, `/api/measurements/{1..4}`, `/api/allmeasurements`) are open; the SD card API (`/api/sd/...`) and the account API (`/api/me`, `/api/accounts`, ...) need a login, apart from `/api/login` and `/api/forgot`. The test client client_v7 sends the header `X-Sensorgrid-Test` (see `sensorgrid_common/crt_SensorGridHttp.h`), which lets it fetch `/` and `/grid` without logging in; its dashboard tests fetch `/test`.
 
 **The role comes from `/api/me`** (`account.js`, `accFetchMe`). Every page asks it when it has loaded and builds itself from the answer (`window.accPage(me)`):
 - No answer or a server error: three more tries, 0.7 s apart, each with a timeout of 8 s. The device handles one request at a time, so an answer can take seconds (for example while another window loads a recording from the SD card).
-- Still no answer: the page shows the message "De pagina kon niet volledig worden geladen" with the button **Opnieuw proberen** (`accNoServer`), also when `accPage` throws. The login page is the exception: it works without the answer.
+- Still no answer: the page goes to `/oeps` (`accNoServer` calls the page guard, see below), also when `accPage` throws. The login page is the exception: it works without the answer.
 - 401 (no login): the Grid View goes to `/login`, like the other pages.
 - **The Grid View stays hidden until the role is known** (since 2026-11-13): `.page` is hidden until `accPage` has set `body.sg-ready` (`grid.css`). Before that, the page is in its default state, which is the full Grid View layout; a Gebruiker or Onderzoeker saw that for as long as `/api/me` took, and kept seeing it when the request failed.
+
+**The page guard** (`crt_PageGuard.h`, since 2026-11-14). A page is several requests (the Grid View: a stylesheet and 18 scripts). When one of them did not arrive, the result was an empty page with only Home in the navigation bar and the tab title "Grid View" (`account.js` missing), or a page that did not fit the role. Every page except the login page now has an inline script in its `<head>` (the macro `CRT_PAGE_GUARD`, pasted into the page literal with string concatenation) that sends the browser to `/oeps` when:
+- a script or stylesheet of the page fails to load (the `error` event), or
+- the page is not built 25 s after it started loading (`SG_GUARD_MS`), or
+- `account.js` gets no answer from `/api/me`, or the page script throws (`accNoServer`).
+
+`account.js` sets `sgPageOk` once `accPage` has run; from then on the guard does nothing, because the page may hold a recording or snapshots that are not saved yet. `/oeps` is a page of its own on purpose: leaving the broken page ends its pending loads and timers (`window.stop()` in the page itself left Chrome with a page that was never drawn). The 25 s is longer than the 21 s after which Windows gives up on a connection, so the error event comes first and names the file; with 15 s the stuck connection attempt lived on in the browser and broke the next page as well. Every time is noted in the browser (`localStorage sgNavFail`: time, page, reason) and listed in the ? of the status bar for an Admin and an Onderzoeker ("Mislukte navigaties").
+
+**Silent connections** (`crt_SilentDropWebServer.h`, since 2026-11-14). The Arduino WebServer handles one connection at a time and waits up to 5 s (`HTTP_MAX_DATA_WAIT`) for the request on a connection it accepted. A browser opens connections it does not use at once, for example the ones left over when the user clicks on while a page is still loading; each held the server for 5 s, and with a few in a row a file of the next page got no connection at all. `SilentDropWebServer` (the type of `ServerNode::server`) closes a connection on which no request arrived within 0.3 s. It counts them in `silentDrops`, which `/api/allmeasurements` reports and the ? of the status bar shows. Measured on the device with headless Chrome clicking through the pages, every fifth time leaving a page 0.3 s after the click: 9 pages that did not arrive in 97 navigations before, none in 100 after (one run each).
 
 #### Roles and navigation
 
@@ -445,8 +461,10 @@ An orange bar directly below the snapshot panel, for an Admin and in Patient Met
   - "de server is opnieuw gestart": `upMs` (time since the server started, in `/api/allmeasurements`) is smaller than in the previous answer;
   - "sensor 3 stuurde geen metingen, de server antwoordde wel", with "(de sensor is opnieuw aangemeld)" when the server had dropped the sensor (`drops` per sensor in `/api/allmeasurements`).
   - The time a tab was not visible does not count (the browser slows the timers of a hidden tab down, to once per second and after 5 minutes partly to once per minute). After the tab becomes visible again the time counts from that moment, and the entry says "(direct nadat het tabblad weer zichtbaar werd)".
+- **Memory of the server** (since 2026-11-14): `/api/allmeasurements` carries `heap` (free), `heapBlock` (largest free block) and `heapMin` (lowest free level since start-up), read at most once per second. The **?** dialog shows for an Admin or Onderzoeker "Geheugen van de server: nu 186 kB vrij, grootste blok 124 kB; om 10:37:38 185 kB vrij, grootste blok 116 kB; laagste stand sinds de start 164 kB. De server draait 3 min." (the middle part is the first answer since the page opened or the server restarted), and every stall entry carries the figures of its moment. A largest block that keeps shrinking while the free memory stays the same would mean a fragmenting heap.
+- **The answer with the measurements is built in a fixed buffer** (since 2026-11-14; `handleApiAllMeasurements` in `crt_ServerNode.h`, `allMeasBuf`, about 3.9 kB for 4 sensors of 128 values): no dynamic memory per request. Before, it was put together with `String`, hundreds of small heap allocations per request, ten times per second for every open page. What still allocates per request is the Arduino WebServer itself (the request line and the headers), and the little-used `/api/sensors` and `/api/measurements/<id>` of the test page.
 - **Time limit on the request for measurements** (since 2026-11-13; `ssFetchMeasurements` in `gridstatus.js`, used by the live loop and by the bar): a request that has no answer within 2 s is given up, and the next round tries again over a new connection. Without the limit the page waited for that one request until the connection itself gave up: after a short disturbance that is 10 to 20 s, because TCP repeats with growing pauses. The request also skips the browser cache (`cache: 'no-store'`), which makes a second request to the same address wait for the first.
-- **Known ways the live data can stop** (measured 2026-11-13, see `docs/Log.md`): a connection to the server that sends no request keeps the web server busy for 5 s (`HTTP_MAX_DATA_WAIT` of the Arduino WebServer, which serves one client at a time), several in a row add up; a new connection from a client port that was used shortly before waits 1, 3 or 7 s (the server still holds the closed connection); and flashing or restarting the server takes tens of seconds (start-up plus the discovery window of 10 s).
+- **Known ways the live data can stop** (measured 2026-11-13, see `docs/Log.md`): a connection to the server that sends no request kept the web server busy for 5 s (`HTTP_MAX_DATA_WAIT` of the Arduino WebServer, which serves one client at a time), several in a row added up (since 2026-11-14 such a connection is dropped after 0.3 s, see *Silent connections*); a new connection from a client port that was used shortly before waits 1, 3 or 7 s (the server still holds the closed connection); and flashing or restarting the server takes tens of seconds (start-up plus the discovery window of 10 s).
 - When the page gets no answer from the server for more than 3 s (server gone, or busy with the SD card), everything turns red.
 - A tooltip on each mark says the same in words. The round **?** button at the right explains the colours.
 
@@ -456,6 +474,7 @@ An orange bar directly below the snapshot panel, for an Admin and in Patient Met
 - **Pause** (orange): pauses and resumes recording without losing frames.
 - **Stop**: ends the recording and enables Play; Record is grayed again until the next Meting Voorbereiden. Then the dialog for saving follows (see *Saving and loading*): for an Admin the Download dialog ("Recording downloaden"), in Patient Meten (Gebruiker, Onderzoeker) the Opslaan dialog ("Recording opslaan"), on the page Kalibreren no dialog, unless it was already downloaded or saved while paused.
 - **Play** (turns green) replays the frames at the 100 ms rate and loops. Press it again to return to live data. **Pause** next to it pauses the playback. On Play, if no sensor is selected, the first enabled sensor with data is selected, and then circle 0, so the recording chart appears at once. While playing, a slider shows and sets the position.
+- **Arrow keys** (since 2026-11-14, `recKeyDown` in `gridrecchart.js`): while a recording plays or is paused, arrow left / right goes one frame back or on, with Shift ten frames (1 s). A playing recording is paused first, as with a click in the chart. Not while a dialog is open or the focus is in an input field or on a radio button; a click in the chart takes the focus away from those. The slider itself takes part.
 - **Download** / **Upload** (pc) and **Opslaan** / **Laden** (SD card): see *Saving and loading*. Download and Opslaan are enabled when there are frames and recording is paused or stopped. A loaded recording starts playing at once.
 - **Herkalibreer druksensoren**: see below.
 - **Info label**: the state and frame count ("Recording: 47 frames", "Playing: 12/47"). After a recalibration it adds "· kalibratie-opname (<date>)".
@@ -537,7 +556,7 @@ Loading a file applies its meta to the page, including the calibration (see *Pag
 
 **The kind question.** Download, Opslaan and the dialog after Stop first ask what it is:
 - Recording, for an Admin only: "Wat voor recording is dit?" with **Het is een patient meting**, **Het is een kalibratiemeting** (met de 3D printer) and **Afbreken**. For a Gebruiker or Onderzoeker a recording is always a patient measurement, so this question is skipped and the dialog for a patient measurement opens at once (since 2026-11-12). On the page Kalibreren (Onderzoeker) it is always a calibration recording, and that dialog opens at once.
-- Snapshots: "Is dit een patient-meting?" with **Ja**, **Nee** and **Afbreken**.
+- Snapshots: "Is dit een patient-meting?" with **Ja**, **Nee** and **Afbreken**, for an Admin and an Onderzoeker. For a Gebruiker the question is skipped and the dialog for a patient measurement opens at once (since 2026-11-14): what a Gebruiker saves always belongs to a patient, and snapshots without a patient-ID (`snapshots_andere`) could not be loaded by a Gebruiker anyway. To try something out, a Gebruiker uses a test patient (`zzz-`).
 
 Then the dialog "Recording downloaden" / "Recording opslaan" (or "Snapshots ...") follows. For a patient it has the paste field **Naam plus patientID**; it always has an optional multi-line note. **Downloaden** / **Opslaan** stays disabled until a valid name + patient-ID has been pasted, and hovering explains why. Escape closes any dialog, like Afbreken. The kind, patient-ID and note go into the file's meta (`measurement`); Download Meta leaves them out and Upload Meta ignores them.
 
@@ -706,6 +725,7 @@ The Grid View is one HTML page with a stylesheet and separate scripts (kept apar
 | `/gridautocalib.js` | `crt_GridAutoCalib.h` | auto-calibration core (no DOM) |
 | `/gridautocalibui.js` | `crt_GridAutoCalibUi.h` | Herkalibreer button, result panel, kalibratie_check |
 | `/account.js`, `/account.css` | `crt_AccountHtml.h` | login check, navigation bar, user menu (shared by all pages) |
+| `/oeps`, and the guard inside every page | `crt_PageGuard.h` | the page "Oeps, het navigeren mislukte" (`OOPS_HTML`) and the inline page guard (`CRT_PAGE_GUARD`), see *The page guard* |
 
 On the server side: `crt_ServerNode.h` (routes, measurement APIs), `crt_AccountWeb.h` / `crt_AccountStore.h` (accounts, sessions), `crt_SdStore.h` (SD card API), `crt_HomeHtml.h` (Home), `crt_IndexHtml.h` (`/test`).
 

@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "crt_PageGuard.h"
+
 namespace crt
 {
 	const char HOME_HTML[] = R"rawliteral(<!doctype html>
@@ -13,6 +15,7 @@ namespace crt
   <meta charset="utf-8" />
   <title>Home</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+)rawliteral" CRT_PAGE_GUARD R"rawliteral(
   <link rel="stylesheet" href="/account.css">
   <script src="/account.js"></script>
   <style>

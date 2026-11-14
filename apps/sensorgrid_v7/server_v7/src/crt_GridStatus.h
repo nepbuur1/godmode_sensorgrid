@@ -99,8 +99,17 @@ namespace crt
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ssVisibleMs = Date.now(); });
     function ssSec(ms) { return (ms / 1000).toFixed(1).replace('.', ',') + ' s'; }
     function ssFail(text) { ssFails++; ssFailText = String(text); }
-    function ssLogAdd(atMs, ms, what) {
-      ssLog.push({at: new Date(atMs).toISOString(), ms: Math.round(ms), what: what});
+    // Het geheugen van de server (heap, in /api/allmeasurements): vrij, het grootste vrije blok en
+    // de laagste stand sinds de start. Elke hapering krijgt de stand van dat moment mee; ssHeap0
+    // is de stand bij het eerste antwoord sinds deze pagina openging (of sinds een herstart van de
+    // server), om te zien of het geheugen in de loop van de tijd achteruitgaat.
+    let ssHeap0 = null;   // {at (ms), heap, block}
+    function ssKb(bytes) { return Math.round(bytes / 1024) + ' kB'; }
+    function ssMemText(heap, block) { return ssKb(heap) + ' vrij, grootste blok ' + ssKb(block); }
+    function ssLogAdd(atMs, ms, what, all) {
+      const x = {at: new Date(atMs).toISOString(), ms: Math.round(ms), what: what};
+      if (all && typeof all.heap === 'number') { x.heap = all.heap; x.block = all.heapBlock; }
+      ssLog.push(x);
       if (ssLog.length > SS_LOG_MAX) ssLog = ssLog.slice(-SS_LOG_MAX);
       try { localStorage.setItem('gvStallLog', JSON.stringify(ssLog)); } catch (e) {}
     }
@@ -142,9 +151,12 @@ namespace crt
           what = 'geen antwoord van de server' + (parts.length ? ': ' + parts.join('; ') : '');
         }
         if (ssVisibleMs > ssLastMs) what += ' (direct nadat het tabblad weer zichtbaar werd)';
-        ssLogAdd(from, gap, what);
+        ssLogAdd(from, gap, what, all);
       }
       ssFails = 0;
+      if (typeof all.heap === 'number' && (ssHeap0 === null || (up !== null && ssPrevUp !== null && up < ssPrevUp))) {
+        ssHeap0 = {at: now, heap: all.heap, block: all.heapBlock};
+      }
       if (up !== null) ssPrevUp = up;
       (Array.isArray(all.sensors) ? all.sensors : []).forEach(d => {
         const old = typeof d.ageMs === 'number' && d.ageMs > SS_MAX_AGE_MS;
@@ -155,21 +167,46 @@ namespace crt
           delete ssStale[d.id];
           if (d.ageMs >= 0) {
             ssLogAdd(st.since, now - st.since, 'sensor ' + d.id + ' stuurde geen metingen, de server antwoordde wel' +
-              (typeof d.drops === 'number' && d.drops !== st.drops ? ' (de sensor is opnieuw aangemeld)' : ''));
+              (typeof d.drops === 'number' && d.drops !== st.drops ? ' (de sensor is opnieuw aangemeld)' : ''), all);
           }
         }
       });
     }
     function ssShowLog(box) {
+      if (ssLast && typeof ssLast.heap === 'number') {
+        const min = Math.round(ssLast.upMs / 60000);
+        box.appendChild(miEl('p', '', 'Geheugen van de server: nu ' + ssMemText(ssLast.heap, ssLast.heapBlock) +
+          (ssHeap0 ? '; om ' + recFmtLocal(new Date(ssHeap0.at).toISOString(), true).slice(11) + ' ' + ssMemText(ssHeap0.heap, ssHeap0.block) : '') +
+          '; laagste stand sinds de start ' + ssKb(ssLast.heapMin) + '. De server draait ' +
+          (min < 120 ? min + ' min' : Math.floor(min / 60) + ' uur en ' + (min % 60) + ' min') + '.' +
+          // verbindingen waarover geen verzoek kwam en die de server na 0,3 s heeft losgelaten
+          // (crt_SilentDropWebServer.h); voorheen hield elk daarvan de server 5 s vast
+          (typeof ssLast.silentDrops === 'number' ? ' Stille verbindingen losgelaten: ' + ssLast.silentDrops + '.' : '')));
+      }
       box.appendChild(miEl('p', '', ssLog.length === 0 ? 'Haperingen in de live metingen: geen vastgelegd (in deze browser).'
         : 'Haperingen in de live metingen (in deze browser; de laatste ' + Math.min(10, ssLog.length) + ' van ' + ssLog.length + '):'));
-      if (ssLog.length === 0) return;
-      const ul = box.appendChild(miEl('ul', 'cal-summary'));
-      ssLog.slice(-10).reverse().forEach(x => ul.appendChild(miEl('li', '', recFmtLocal(x.at, true) + ' \u2013 ' + ssSec(x.ms) + ': ' + x.what)));
+      if (ssLog.length > 0) {
+        const ul = box.appendChild(miEl('ul', 'cal-summary'));
+        ssLog.slice(-10).reverse().forEach(x => ul.appendChild(miEl('li', '', recFmtLocal(x.at, true) + ' \u2013 ' + ssSec(x.ms) + ': ' + x.what +
+          (typeof x.heap === 'number' ? ' [geheugen: ' + ssMemText(x.heap, x.block) + ']' : ''))));
+      }
+      const nav = ssNavFails();
+      if (nav.length === 0) return;
+      box.appendChild(miEl('p', '', 'Mislukte navigaties (de Oeps-pagina; in deze browser; de laatste ' + Math.min(10, nav.length) + ' van ' + nav.length + '):'));
+      const ul2 = box.appendChild(miEl('ul', 'cal-summary'));
+      nav.slice(-10).reverse().forEach(x => ul2.appendChild(miEl('li', '', recFmtLocal(x.at, true) + ' \u2013 ' + x.page + ': ' + x.why)));
+    }
+    // De keren dat een pagina niet volledig binnenkwam en de Oeps-pagina verscheen (de
+    // paginawacht, crt_PageGuard.h): [{at, page, why}], in deze browser.
+    function ssNavFails() {
+      try {
+        const a = JSON.parse(localStorage.getItem('sgNavFail') || '[]');
+        return Array.isArray(a) ? a : [];
+      } catch (e) { return []; }
     }
     function ssLogClear() {
       ssLog = [];
-      try { localStorage.removeItem('gvStallLog'); } catch (e) {}
+      try { localStorage.removeItem('gvStallLog'); localStorage.removeItem('sgNavFail'); } catch (e) {}
       miClose();
       ssShowHelp();
     }
@@ -223,7 +260,7 @@ namespace crt
       const row = miEl('div', 'mi-buttons');
       if (isAdmin || userRole === ROLE_ONDERZOEKER) {
         ssShowLog(box);
-        if (ssLog.length > 0) miButton(row, 'Log wissen', ssLogClear);
+        if (ssLog.length > 0 || ssNavFails().length > 0) miButton(row, 'Log wissen', ssLogClear);
       }
       miButton(box.appendChild(row), 'OK', miClose);
     }

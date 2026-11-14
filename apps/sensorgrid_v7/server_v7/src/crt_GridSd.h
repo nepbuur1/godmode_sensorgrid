@@ -183,13 +183,18 @@ namespace crt
     }
 
     // Laden-knop. Een Gebruiker of Onderzoeker (userMode) laadt alleen patient-metingen: naam+ID
-    // plakken, dan de lijst. Een Admin kiest eerst de soort.
+    // plakken, dan de lijst. Uitzondering: een Onderzoeker kiest op Meting Bekijken bij een
+    // recording eerst de soort, zodat hij ook een kalibratiemeting kan terugkijken (de krachttrap).
+    // Niet op de pagina Kalibreren: een geladen bestand brengt zijn eigen loadcell- en
+    // sensorkalibratie mee, en die zou daar met Herkalibreer op de SD-kaart komen.
+    // Een Admin kiest altijd eerst de soort.
     function miLoadClick(m) {
       miConfirmReplace(m, 'laden', () => sdLoadDialog(m));
     }
     function sdLoadTitle(m) { return m === MI_REC ? 'Recording laden' : 'Snapshots laden'; }
     function sdLoadDialog(m) {
-      if (userMode) { sdLoadPatient(m); return; }
+      const ozRec = (userMode === 'bekijken' && userRole === ROLE_ONDERZOEKER && m === MI_REC);
+      if (userMode && !ozRec) { sdLoadPatient(m); return; }
       const box = miOpen(sdLoadTitle(m));
       box.appendChild(miEl('p', '', 'Wat voor ' + m.word + ' wilt u laden?'));
       const col = box.appendChild(miEl('div', 'mi-choices'));

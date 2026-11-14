@@ -7,6 +7,7 @@
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <crt_SensorGridPacket.h>
+#include "crt_SilentDropWebServer.h"
 #include "crt_IndexHtml.h"
 #include "crt_HomeHtml.h"
 #include "crt_GridHtml.h"
@@ -90,7 +91,7 @@ namespace crt
 		const char* apPass;
 		int apChannel;
 		uint8_t expectedSensorCount;
-		WebServer server;
+		SilentDropWebServer server;   // lets go of a connection without a request after 0.3 s
 		AccountWeb accounts;
 		SdStore sdStore;
 
@@ -573,37 +574,121 @@ namespace crt
 			server.send(200, "application/json", json);
 		}
 
+		// --- /api/allmeasurements: built in a fixed buffer, without dynamic memory ---
+		// Every open page asks for it ten times per second. Built with String it took hundreds of
+		// small heap allocations per request, which can fragment the heap over hours of use.
+		// Worst case per sensor: MEASUREMENT_COUNT values of 5 digits and a comma, plus about 160
+		// characters of names and numbers; plus the fields before the sensors.
+		static const size_t ALLMEAS_BUF_SIZE = 4 * ((size_t)MEASUREMENT_COUNT * 6 + 160) + 192;
+		char allMeasBuf[ALLMEAS_BUF_SIZE];
+		size_t allMeasLen = 0;
+		bool allMeasOverflow = false;
+
+		// Heap of the server, read at most once per second: free, largest free block and the lowest
+		// free level since start-up. In the answer for the stall log of the page (gridstatus.js).
+		unsigned long heapReadMs = 0;
+		bool heapRead = false;
+		uint32_t heapFree = 0;
+		uint32_t heapBlock = 0;
+		uint32_t heapMin = 0;
+
+		void jsonText(const char* text)
+		{
+			size_t n = strlen(text);
+			if (allMeasLen + n > ALLMEAS_BUF_SIZE) { allMeasOverflow = true; return; }
+			memcpy(allMeasBuf + allMeasLen, text, n);
+			allMeasLen += n;
+		}
+
+		void jsonUInt(uint32_t value)
+		{
+			char digits[10];
+			uint8_t n = 0;
+			do
+			{
+				digits[n++] = (char)('0' + (value % 10));
+				value /= 10;
+			} while (value != 0);
+			if (allMeasLen + n > ALLMEAS_BUF_SIZE) { allMeasOverflow = true; return; }
+			while (n > 0) allMeasBuf[allMeasLen++] = digits[--n];
+		}
+
+		void jsonInt(int32_t value)
+		{
+			if (value < 0)
+			{
+				jsonText("-");
+				jsonUInt((uint32_t)(-(int64_t)value));
+			}
+			else
+			{
+				jsonUInt((uint32_t)value);
+			}
+		}
+
 		void handleApiAllMeasurements()
 		{
 			unsigned long nowMs = millis();
+			if (!heapRead || nowMs - heapReadMs >= 1000)
+			{
+				heapRead = true;
+				heapReadMs = nowMs;
+				heapFree = ESP.getFreeHeap();
+				heapBlock = ESP.getMaxAllocHeap();
+				heapMin = ESP.getMinFreeHeap();
+			}
+
+			allMeasLen = 0;
+			allMeasOverflow = false;
 			// upMs (time since the server started) and drops let the page tell a restarted server and
 			// a sensor that dropped out from a server that did not answer (stall log, gridstatus.js)
-			String json = "{\"upMs\":" + String(nowMs) + ",\"sensors\":[";
+			jsonText("{\"upMs\":");
+			jsonUInt(nowMs);
+			jsonText(",\"heap\":");
+			jsonUInt(heapFree);
+			jsonText(",\"heapBlock\":");
+			jsonUInt(heapBlock);
+			jsonText(",\"heapMin\":");
+			jsonUInt(heapMin);
+			jsonText(",\"silentDrops\":");
+			jsonUInt(server.silentDrops);
+			jsonText(",\"sensors\":[");
 			for (int id = 1; id <= 4; id++)
 			{
-				if (id > 1) json += ",";
 				SensorState& s = sensors[id];
-				json += "{\"id\":" + String(id) + ",";
+				jsonText(id > 1 ? ",{\"id\":" : "{\"id\":");
+				jsonUInt(id);
 				// ms since the last measurement of this sensor arrived, -1 if never (sensor status bar)
-				json += "\"ageMs\":" + String(s.seen ? (long)(nowMs - s.lastSeenMs) : -1L) + ",";
-				json += "\"count\":" + String(s.seen ? (int)s.measurementCount : 0) + ",";
-				json += "\"drops\":" + String((int)s.drops) + ",";
-				json += "\"hasLoadcell\":" + String(s.hasLoadcell ? "true" : "false") + ",";
-				json += "\"loadcellRaw\":" + String(s.loadcellRaw) + ",";
-				json += "\"snapshotRequested\":" + String(s.snapshotRequested ? "true" : "false") + ",";
-				json += "\"values\":[";
+				jsonText(",\"ageMs\":");
+				jsonInt(s.seen ? (int32_t)(nowMs - s.lastSeenMs) : -1);
+				jsonText(",\"count\":");
+				jsonUInt(s.seen ? s.measurementCount : 0);
+				jsonText(",\"drops\":");
+				jsonUInt(s.drops);
+				jsonText(s.hasLoadcell ? ",\"hasLoadcell\":true" : ",\"hasLoadcell\":false");
+				jsonText(",\"loadcellRaw\":");
+				jsonInt(s.loadcellRaw);
+				jsonText(s.snapshotRequested ? ",\"snapshotRequested\":true" : ",\"snapshotRequested\":false");
+				jsonText(",\"values\":[");
 				if (s.seen)
 				{
 					for (uint8_t i = 0; i < s.measurementCount; i++)
 					{
-						if (i > 0) json += ",";
-						json += String(s.measurements[i]);
+						if (i > 0) jsonText(",");
+						jsonUInt(s.measurements[i]);
 					}
 				}
-				json += "]}";
+				jsonText("]}");
 			}
-			json += "]}";
-			server.send(200, "application/json", json);
+			jsonText("]}");
+
+			if (allMeasOverflow)
+			{
+				// cannot happen with the buffer size above; never send half an answer
+				server.send_P(500, "application/json", "{\"error\":\"answer too large\"}");
+				return;
+			}
+			server.send_P(200, "application/json", allMeasBuf, allMeasLen);
 			// Clear snapshot flags after serving (one-shot)
 			for (int id = 1; id <= 4; id++)
 				sensors[id].snapshotRequested = false;
@@ -648,6 +733,10 @@ namespace crt
 			server.on("/", HTTP_GET, [this]() {
 				if (!accounts.allowPage()) return;   // not logged in: redirected to /login
 				server.send_P(200, "text/html", HOME_HTML);
+			});
+			// where the page guard sends a page that did not arrive in full (crt_PageGuard.h)
+			server.on("/oeps", HTTP_GET, [this]() {
+				server.send_P(200, "text/html", OOPS_HTML);
 			});
 			// the former home page "Sensormetingen"; not in a navigation bar
 			server.on("/test", HTTP_GET, [this]() {

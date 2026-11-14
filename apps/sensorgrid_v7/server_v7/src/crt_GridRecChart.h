@@ -164,6 +164,29 @@ namespace crt
     var recChartMouseIsDown = false;
     document.addEventListener('mouseup', function() { recChartMouseIsDown = false; });
 
+    // Pijltjestoetsen in een geladen of afgespeelde recording: pijl links / rechts gaat een frame
+    // terug of verder, met Shift REC_KEY_FAST frames (1 seconde). Een afspelende recording wordt
+    // eerst gepauzeerd, zoals bij een klik in de grafiek. Niet terwijl er een dialoog open is of
+    // de focus in een invoerveld of keuzerondje staat (daar hebben de pijlen hun eigen werking);
+    // een klik in de grafiek haalt de focus daar weg. De schuif zelf doet wel mee.
+    const REC_KEY_FAST = 10;
+    function recKeyDown(ev) {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      if ((recState !== 'playing' && recState !== 'playpaused') || recFrames.length === 0) return;
+      if (snapReplaying || document.getElementById('miOverlay')) return;
+      const t = ev.target, tag = t && t.tagName;
+      if ((tag === 'INPUT' && t.id !== 'recSlider') || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      ev.preventDefault();
+      if (recState === 'playing') recPlayPause();
+      const step = (ev.shiftKey ? REC_KEY_FAST : 1) * (ev.key === 'ArrowLeft' ? -1 : 1);
+      // in pauze wordt frame playIdx - 1 getoond (pollLoop, grid.html); hetzelfde bereik als de schuif
+      playIdx = Math.max(1, Math.min(Math.max(1, recFrames.length - 1), playIdx + step));
+      recUpdateInfo();
+      updateRecChart();
+    }
+    document.addEventListener('keydown', recKeyDown);
+
     function recChartHitTest(ev, leftOnly) {
       if (!recChartLayout || recFrames.length === 0) return -1;
       const canvas = document.getElementById('recChart');
@@ -199,6 +222,9 @@ namespace crt
 
     function recChartMouseDown(ev) {
       ev.preventDefault();
+      // de focus weg uit een tekstveld of keuzerondje, zodat de pijltjestoetsen daarna door de
+      // recording stappen (recKeyDown)
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
       recChartMouseIsDown = true;
       if (recState === 'playing') {
         recPlayPause();

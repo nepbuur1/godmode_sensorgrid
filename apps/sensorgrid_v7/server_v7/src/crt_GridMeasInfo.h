@@ -172,7 +172,13 @@ namespace crt
       row.appendChild(miEl('span', '', '(met de 3D printer)'));
       miButton(col, 'Afbreken', miClose);
     }
+    // Snapshots. Een Gebruiker (rol 0) slaat altijd een patient-meting op, dus zonder de vraag
+    // meteen de dialoog voor een patient-meting; om iets uit te proberen gebruikt hij een
+    // testpatient (zzz-). Snapshots zonder patient-ID zou hij ook niet kunnen terugladen
+    // (roleAllowed, crt_SdStore.h). Een Onderzoeker en een Admin krijgen de vraag wel: op de
+    // pagina Kalibreren horen snapshots bijvoorbeeld niet bij een patient.
     function miAskSnapKind(target) {
+      if (userRole === 0) { miDownloadDialog(MI_SNAP, 'patient', target); return; }
       const box = miOpen(target === 'sd' ? MI_SNAP.saveTitle : MI_SNAP.title);
       box.appendChild(miEl('p', '', 'Is dit een patient-meting?'));
       const row = box.appendChild(miEl('div', 'mi-buttons'));

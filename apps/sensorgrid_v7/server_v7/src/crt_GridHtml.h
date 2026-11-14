@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "crt_PageGuard.h"
+
 namespace crt
 {
 	const char GRID_HTML[] = R"rawliteral(<!doctype html>
@@ -12,6 +14,7 @@ namespace crt
   <meta charset="utf-8" />
   <title>ESP32-S3 Grid View</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+)rawliteral" CRT_PAGE_GUARD R"rawliteral(
   <link rel="stylesheet" href="/grid.css">
   <script src="/grid3d.js"></script>
   <script src="/gridrecplay.js"></script>
@@ -45,7 +48,7 @@ namespace crt
         <label data-tip="De ruwe waarde min de offset: zonder belasting is dat 0."><input type="radio" name="rawView" value="minus" onchange="setRawView(this.value)"/> Met offset afgetrokken</label>
         <label data-tip="De ruwe waarde, verschoven zodat de offset gelijk is aan die tijdens de kalibratie. Dat is de waarde waarmee Norm AutoCal rekent. Een cirkel zonder kalibratie of zonder offset toont de ruwe waarde zelf."><input type="radio" name="rawView" value="cal" onchange="setRawView(this.value)"/> Met offset aangepast naar kalibratie-offset</label>
       </fieldset>
-      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken">
+      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken oz-snapshots">
         <legend data-tip="Welke waarde de cirkels tonen: ruwe sensorwaarde of omgerekend naar grammen.">Sensor Value</legend>
         <label data-tip="Ruwe sensorwaarde (0..65535), getoond volgens Raw value Display."><input type="radio" name="calMode" value="raw" onchange="setCalMode(this.value)" checked/> Raw</label>
         <label class="admin-only" data-tip="Grammen via de som-kalibratie per sensor (Capture Sum): één schaalfactor voor alle cirkels."><input type="radio" name="calMode" value="sumcap" onchange="setCalMode(this.value)"/> Norm SumCap</label>
@@ -53,7 +56,7 @@ namespace crt
         <label id="lblAutoCal" data-tip="Grammen via de automatische kalibratie (Herkalibreer druksensoren). Zijn er offsets gemeten (Meting Voorbereiden), dan wordt gecompenseerd voor een nulpunt dat sinds de kalibratie verschoven is. Cirkels zonder kalibratie tonen 0."><input type="radio" name="calMode" value="autocal" onchange="setCalMode(this.value)"/> Norm AutoCal</label>
         <label class="admin-only" data-tip="Aan (standaard): Norm AutoCal compenseert met de gemeten offsets voor een verschoven nulpunt. Uit: Norm AutoCal rekent met de ruwe waarde zelf, om te vergelijken."><input type="checkbox" id="chkAcComp" checked onchange="setAcComp(this.checked)"/> AutoCal: offset compenseren</label>
       </fieldset>
-      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken">
+      <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken oz-snapshots">
         <legend data-tip="Welk waardebereik op de volle grijs- of kleurschaal wordt afgebeeld.">Kleurnormalisatie</legend>
         <label data-tip="Per sensor van de laagste tot de hoogste waarde in het huidige frame. Laat altijd contrast zien, maar geen absolute niveaus."><input type="radio" name="colorNorm" value="norm" onchange="setColorNorm(this.value)"/> Normalised</label>
         <label data-tip="Van 0 tot een vaste maximumwaarde (slider/veld hieronder). Bij Raw in ruwe eenheden (1..65535), anders in grammen (1..3500)."><input type="radio" name="colorNorm" value="fixed" onchange="setColorNorm(this.value)" checked/> MaxFixed</label>
@@ -89,8 +92,8 @@ namespace crt
         <button id="btnRecord" class="hide-bekijken" onclick="recRecord()">Record</button>
         <button id="btnPause" class="hide-bekijken" onclick="recPause()" disabled>Pause</button>
         <button id="btnStop" class="hide-bekijken" onclick="recStop()" disabled>Stop</button>
-        <button id="btnPlay" class="hide-meten" onclick="recPlay()" disabled style="margin-left:1rem;">Play</button>
-        <button id="btnPlayPause" class="hide-meten" onclick="recPlayPause()" disabled>Pause</button>
+        <button id="btnPlay" class="hide-meten oz-kalibreren" onclick="recPlay()" disabled style="margin-left:1rem;">Play</button>
+        <button id="btnPlayPause" class="hide-meten oz-kalibreren" onclick="recPlayPause()" disabled>Pause</button>
         <button id="btnDownload" class="hide-bekijken hide-gebruiker" onclick="recDownload()" disabled style="margin-left:1rem;">Download</button>
         <button id="btnRecUpload" class="hide-meten hide-gebruiker" onclick="miUploadClick(MI_REC)">Upload</button>
         <button id="btnRecSave" class="hide-bekijken" onclick="miSaveClick(MI_REC)" disabled title="Opslaan op de SD-kaart">Opslaan</button>

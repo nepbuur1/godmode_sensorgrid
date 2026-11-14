@@ -14,7 +14,8 @@ namespace crt
     // Een Onderzoeker ziet in een modus meer dan een Gebruiker: de elementen met de klasse
     // oz-<mode> verliezen bij hem hun hide-klassen (applyUserMode).
     // De pagina Kalibreren (Onderzoeker) is Patient Meten (userMode 'meten') met de knop
-    // Herkalibreer druksensoren (oz-kalibreren); umPage is dan 'kalibreren'.
+    // Herkalibreer druksensoren en met Play en Pause om de opname van zojuist af te spelen, zodat
+    // de krachttrap in de grafiek is na te kijken (oz-kalibreren); umPage is dan 'kalibreren'.
     // Ook de vraag bij het verlaten van de pagina (leaveAsk) en bij een nieuwe recording op
     // Kalibreren (recordAsk), en de checkboxes "Panels" (pnInit, pnChange).
     // Gebruikt userMode, userRole en de weergave-toestand van grid.html.
@@ -49,13 +50,14 @@ namespace crt
     }
     // Meting bekijken en Snapshots bekijken: alle sensoren aan, en in Meting bekijken single y-axis
     // aan. Sensor Value = Norm AutoCal en Kleurnormalisatie = MaxFixed liggen er vast, behalve voor
-    // een Onderzoeker in Meting bekijken: die kiest ze zelf. Zonder de cookies te wijzigen. Ook na
-    // applyMetaState, want de meta van een geladen bestand zou dit anders overschrijven.
+    // een Onderzoeker: die kiest ze op beide pagina's zelf (de groepen hebben oz-bekijken en
+    // oz-snapshots). Zonder de cookies te wijzigen. Ook na applyMetaState, want de meta van een
+    // geladen bestand zou dit anders overschrijven.
     function enforceUserMode() {
       if (userMode !== "bekijken" && userMode !== "snapshots") return;
       SENSOR_IDS.forEach(id => { sensors[id].enabled = true; });
       document.getElementById("chkEnableSensor").checked = true;
-      umForced = !(userRole === ROLE_ONDERZOEKER && userMode === "bekijken");
+      umForced = (userRole !== ROLE_ONDERZOEKER);
       if (umForced) {
         calMode = "autocal";   // zonder kalibratiedata tonen de cirkels 0
         normalized = false;
