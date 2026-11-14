@@ -118,32 +118,82 @@ namespace crt
     // De weergavewaarde van een cirkel volgens de actieve modus (calMode). Gedeeld door de grid
     // (getDisplayValues) en de recording-grafiek (gridrecchart.js), zodat beide altijd dezelfde
     // omrekening tonen. count = aantal waarden in het frame (guard voor de handmatige tabel).
-    //   autocal:  auto-PWL (Herkalibreer druksensoren) op de absolute raw, zonder offset;
-    //             0 voor een cirkel zonder auto-kalibratie.
+    //   autocal:  auto-PWL (Herkalibreer druksensoren) op de absolute raw. Zijn er offsets gemeten
+    //             (Meting Voorbereiden, Remove Offset), dan wordt de raw eerst verschoven, zodat
+    //             zijn nulpunt dat van de kalibratie is (calShift). 0 voor een cirkel zonder
+    //             auto-kalibratie.
     //   indivcap: de handmatige 3-punts kalibratie op de geoffsette waarde.
     //   sumcap:   schaling naar calGrams via maxSumCaptured.
-    //   raw:      de ruwe waarde; min de offset alleen bij een Admin of Onderzoeker die dat
-    //             aanvinkt (rawOffsetShown).
-    // Bij een Gebruiker wordt de offset (Remove Offset, Meting Voorbereiden) dus nooit gebruikt,
-    // ook niet als een geladen bestand er een meebrengt; hij gaat wel mee in wat wordt opgeslagen.
-    var rawOffsetOn = false;   // checkbox "Show Raw with remove offset used" (Specials: Admin, Onderzoeker)
-    function rawOffsetShown() { return rawOffsetOn && (isAdmin || userRole === ROLE_ONDERZOEKER); }
-    function setRawOffset(on) {
-      rawOffsetOn = !!on;
-      document.getElementById("chkRawOffset").checked = rawOffsetOn;
-      SENSOR_IDS.forEach(id => { sensors[id].filteredValues = null; });   // het filter opnieuw, anders loopt de weergave na
-      if (typeof recInvalidateRange === "function") recInvalidateRange();
+    //   raw:      volgens "Raw value Display" (rawView): de ruwe waarde zelf, min de offset, of
+    //             verschoven naar het nulpunt van de kalibratie (wat Norm AutoCal binnenkrijgt).
+    // "Raw value Display" is er voor een Admin en een Onderzoeker; een Gebruiker ziet onder Raw
+    // altijd de ruwe waarde zelf. De compensatie in Norm AutoCal geldt voor elke rol; alleen een
+    // Admin kan haar uitzetten (acCompOn), om te vergelijken.
+    const RAW_VIEWS = ["orig", "minus", "cal"];
+    var rawView = "orig";    // radiobuttons "Raw value Display"; niet bewaard
+    var acCompOn = true;     // checkbox "AutoCal: offset compenseren" (Admin); niet bewaard
+    function rawViewEff() { return (isAdmin || userRole === ROLE_ONDERZOEKER) ? rawView : "orig"; }
+    // De weergave hangt van de offsets af: het filter opnieuw (anders loopt de weergave na) en
+    // alles opnieuw tekenen.
+    function offsetViewChanged() {
+      SENSOR_IDS.forEach(id => { sensors[id].filteredValues = null; });
       recolorAll();
       updateRecChart();
     }
-    function offsetOf(s, i) { return s.offsets ? (s.offsets[i] || 0) : 0; }
+    // De keuze werkt alleen onder Sensor Value = Raw; anders zijn de radiobuttons grijs.
+    function syncRawView() {
+      document.querySelectorAll('input[name="rawView"]').forEach(r => {
+        r.checked = (r.value === rawView);
+        r.disabled = (calMode !== "raw");
+      });
+    }
+    function setRawView(v) {
+      rawView = RAW_VIEWS.includes(v) ? v : "orig";
+      syncRawView();
+      offsetViewChanged();
+    }
+    function setAcComp(on) {
+      acCompOn = !!on;
+      document.getElementById("chkAcComp").checked = acCompOn;
+      offsetViewChanged();
+    }
+    // De offsets die nu gelden voor sensor s: bij het afspelen die van de recording (recOffsets,
+    // gridrecplay.js) of van de getoonde snapshot (frame.offsets, gridsnapshot.js), anders de
+    // laatst gemeten offsets. null = geen.
+    function effOffsets(s) {
+      if (snapReplaying && snapFrames.length > 0) {
+        const f = snapFrames[Math.min(snapIdx, snapFrames.length - 1)];
+        if (f && f.offsets) return f.offsets[s.id] || null;
+      } else if ((recState === "playing" || recState === "playpaused") && recOffsets) {
+        return recOffsets[s.id] || null;
+      }
+      return s.offsets;
+    }
+    function offsetOf(s, i) { const o = effOffsets(s); return o ? (o[i] || 0) : 0; }
     // De ruwe waarden min de offset, voor de handmatige kalibratie (Capture Sum).
     function offsettedValues(s) { return s.lastValues.map((v, i) => v - offsetOf(s, i)); }
+    // Het nulpunt van de kalibratie van cirkel i: de ruwe waarde van de nul-trede, de eerste knoop
+    // van zijn curve. null zonder auto-kalibratie.
+    function calOffsetOf(s, i) {
+      const pw = s.pwl && s.pwl[i];
+      return (pw && pw.length >= 2) ? pw[0].raw : null;
+    }
+    // Wat bij de ruwe waarde van cirkel i moet worden opgeteld om zijn nulpunt (de gemeten offset)
+    // op dat van de kalibratie te leggen. 0 zonder offset of zonder kalibratie.
+    function calShift(s, i) {
+      const o = effOffsets(s), c = calOffsetOf(s, i);
+      return (o && typeof o[i] === "number" && c !== null) ? c - o[i] : 0;
+    }
+    // Wat de Raw-weergave bij de ruwe waarde optelt.
+    function rawViewShift(s, i) {
+      const view = rawViewEff();
+      return view === "minus" ? -offsetOf(s, i) : (view === "cal" ? calShift(s, i) : 0);
+    }
     function displayValueForCircle(s, id, i, rawValue, count) {
       const offsetted = rawValue - offsetOf(s, i);
       if (calMode === "autocal") {
         const pw = s.pwl && s.pwl[i];
-        return (pw && pw.length >= 2) ? pwlLookup(rawValue, pw) : 0;
+        return (pw && pw.length >= 2) ? pwlLookup(rawValue + (acCompOn ? calShift(s, i) : 0), pw) : 0;
       }
       if (calMode === "indivcap" && s.indivCaps && s.indivCaps.length === count) {
         return indivLookup(offsetted, s.indivCaps[i]);
@@ -155,7 +205,7 @@ namespace crt
           return cg * offsetted / denom;
         }
       }
-      return rawOffsetShown() ? offsetted : rawValue;
+      return rawValue + rawViewShift(s, i);
     }
 
     function getDisplayValues(s, id) {

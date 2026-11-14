@@ -40,15 +40,18 @@ namespace crt
     <h1 id="pageTitle">Grid View</h1>
     <div class="controls">
       <fieldset class="ctrl-group hide-gebruiker oz-meten oz-bekijken oz-snapshots">
-        <legend>Specials</legend>
-        <label data-tip="Aan: Raw toont de ruwe waarde min de offset van Remove Offset. Uit: de ruwe waarde zelf."><input type="checkbox" id="chkRawOffset" onchange="setRawOffset(this.checked)"/> Show Raw with remove offset used</label>
+        <legend data-tip="Hoe Sensor Value = Raw de ruwe waarde toont. De offset van een cirkel is zijn waarde zonder belasting, gemeten met Meting Voorbereiden of Remove Offset.">Raw value Display</legend>
+        <label data-tip="De ruwe sensorwaarde zelf."><input type="radio" name="rawView" value="orig" onchange="setRawView(this.value)" checked/> Origineel</label>
+        <label data-tip="De ruwe waarde min de offset: zonder belasting is dat 0."><input type="radio" name="rawView" value="minus" onchange="setRawView(this.value)"/> Met offset afgetrokken</label>
+        <label data-tip="De ruwe waarde, verschoven zodat de offset gelijk is aan die tijdens de kalibratie. Dat is de waarde waarmee Norm AutoCal rekent. Een cirkel zonder kalibratie of zonder offset toont de ruwe waarde zelf."><input type="radio" name="rawView" value="cal" onchange="setRawView(this.value)"/> Met offset aangepast naar kalibratie-offset</label>
       </fieldset>
       <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken">
         <legend data-tip="Welke waarde de cirkels tonen: ruwe sensorwaarde of omgerekend naar grammen.">Sensor Value</legend>
-        <label data-tip="Ruwe sensorwaarde (0..65535), min de offset als die met Remove Offset is gezet."><input type="radio" name="calMode" value="raw" onchange="setCalMode(this.value)" checked/> Raw</label>
+        <label data-tip="Ruwe sensorwaarde (0..65535), getoond volgens Raw value Display."><input type="radio" name="calMode" value="raw" onchange="setCalMode(this.value)" checked/> Raw</label>
         <label class="admin-only" data-tip="Grammen via de som-kalibratie per sensor (Capture Sum): één schaalfactor voor alle cirkels."><input type="radio" name="calMode" value="sumcap" onchange="setCalMode(this.value)"/> Norm SumCap</label>
         <label class="admin-only" data-tip="Grammen via de handmatige kalibratie per cirkel (tot 3 capture-punten, stuksgewijs lineair)."><input type="radio" name="calMode" value="indivcap" onchange="setCalMode(this.value)"/> Norm IndivCap</label>
-        <label id="lblAutoCal" data-tip="Grammen via de automatische kalibratie (Herkalibreer druksensoren). Cirkels zonder kalibratie tonen 0."><input type="radio" name="calMode" value="autocal" onchange="setCalMode(this.value)"/> Norm AutoCal</label>
+        <label id="lblAutoCal" data-tip="Grammen via de automatische kalibratie (Herkalibreer druksensoren). Zijn er offsets gemeten (Meting Voorbereiden), dan wordt gecompenseerd voor een nulpunt dat sinds de kalibratie verschoven is. Cirkels zonder kalibratie tonen 0."><input type="radio" name="calMode" value="autocal" onchange="setCalMode(this.value)"/> Norm AutoCal</label>
+        <label class="admin-only" data-tip="Aan (standaard): Norm AutoCal compenseert met de gemeten offsets voor een verschoven nulpunt. Uit: Norm AutoCal rekent met de ruwe waarde zelf, om te vergelijken."><input type="checkbox" id="chkAcComp" checked onchange="setAcComp(this.checked)"/> AutoCal: offset compenseren</label>
       </fieldset>
       <fieldset class="ctrl-group hide-meten hide-bekijken hide-snapshots oz-meten oz-bekijken">
         <legend data-tip="Welk waardebereik op de volle grijs- of kleurschaal wordt afgebeeld.">Kleurnormalisatie</legend>
@@ -313,14 +316,15 @@ namespace crt
     let calMode = "raw";
     let selectedSensorId = null;
     let selectedCircleIdx = null;
-    // Ruismeting na Remove Offset (1 s), per sensor-id {start, samples}; meerdere sensoren tegelijk
-    // kan (Meting Voorbereiden, gridprepare.js).
+    // Ruismeting na het meten van de offsets (1 s, na offStore in gridprepare.js), per sensor-id
+    // {start, samples}; meerdere sensoren tegelijk kan (Meting Voorbereiden).
     const residual = {};
 
     // Per-sensor state
     const sensors = {};
     SENSOR_IDS.forEach(id => {
       sensors[id] = {
+        id: id,
         gridEl: document.getElementById("grid" + id),
         histEl: document.getElementById("hist" + id),
         sumEl: document.getElementById("sum" + id),
@@ -644,6 +648,7 @@ namespace crt
     // Zet de weergavemodus (radiobuttons Raw / Norm SumCap / Norm IndivCap / Norm AutoCal).
     function syncCalModeRadios() {
       document.querySelectorAll('input[name="calMode"]').forEach(r => { r.checked = (r.value === calMode); });
+      syncRawView();   // Raw value Display werkt alleen onder Raw (gridcircle.js)
     }
     // Norm SumCap en Norm IndivCap zijn alleen voor een Admin.
     function calModeAllowed(mode) {
@@ -677,14 +682,10 @@ namespace crt
       removeOffset(selectedSensorId);
     }
 
-    function removeOffset(id) {
-      const s = sensors[id];
-      if (s.lastValues.length > 0) {
-        s.offsets = [...s.lastValues];
-        setRawOffset(true);
-        if (typeof recInvalidateRange === "function") recInvalidateRange();
-        residual[id] = {start: Date.now(), samples: []};
-      }
+    // De offsets van sensor id meten: het gemiddelde van de ruwe waarden over 1 s (offCapture,
+    // gridprepare.js). done(ok) (optioneel) na afloop.
+    function removeOffset(id, done) {
+      offCapture(id, done);
     }
 
     // Breng pwl/calVer/calLog op de lengte van de grid (bestaande waarden blijven staan).
@@ -760,8 +761,8 @@ namespace crt
       const s = sensors[selectedSensorId];
       if (s.filteredValues === null || selectedCircleIdx >= s.filteredValues.length) return;
       ensureIndivCaps(s, s.cells.length);
-      // altijd de waarde min de offset, ook als Raw die nu zonder offset toont
-      const circleValue = s.filteredValues[selectedCircleIdx] - (rawOffsetShown() ? 0 : offsetOf(s, selectedCircleIdx));
+      // altijd de waarde min de offset, wat Raw value Display nu ook toont
+      const circleValue = s.filteredValues[selectedCircleIdx] - rawViewShift(s, selectedCircleIdx) - offsetOf(s, selectedCircleIdx);
       const calGrams = parseFloat(document.getElementById("ciCalGrams" + tupleIdx).value) || 0;
       s.indivCaps[selectedCircleIdx][tupleIdx] = {cap: circleValue, grams: calGrams};
       if (typeof recInvalidateRange === "function") recInvalidateRange();
@@ -1078,6 +1079,8 @@ namespace crt
     // 'fileType' (optioneel): 'recording' | 'snapshots', voor de controle bij upload (miFileKind).
     function metaAppendForExport(frames, recording, measurement, fileType) {
       const meta = buildMetaState();
+      // een recording draagt de offsets van zijn eigen voorbereiding (recOffsets, gridrecplay.js)
+      if (fileType === "recording" && recOffsets) SENSOR_IDS.forEach(id => { meta.sensors[id].offsets = recOffsets[id] || null; });
       if (fileType) meta.fileType = fileType;
       if (recording) meta.recording = recording;
       if (measurement) meta.measurement = measurement;
@@ -1189,11 +1192,11 @@ namespace crt
 
     async function fetchAll() {
       try {
-        const res = await fetch("/api/allmeasurements");
-        if (!res.ok) return;
-        const all = await res.json();
+        const all = await ssFetchMeasurements();   // met tijdslimiet (gridstatus.js)
+        if (!all) return;
         ssUpdate(all);   // statusbalk (gridstatus.js)
         applyFrame(all);
+        offFrame();      // lopende offsetmetingen (gridprepare.js)
         if (recState === 'recording') {
           const filtered = {sensors: all.sensors.map(d => {
             const s = sensors[d.id];
@@ -1246,6 +1249,7 @@ namespace crt
       } else {
         if (pageReady && userMode !== "bekijken" && userMode !== "snapshots") await fetchAll();   // bekijken: geen live data
       }
+      offTick();   // offsetmetingen afronden (gridprepare.js)
       const remaining = Math.max(0, POLL_MS - (Date.now() - start));
       setTimeout(pollLoop, remaining);
     }

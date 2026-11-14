@@ -207,6 +207,8 @@ namespace crt
     .prep-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; padding: 0 calc(0.5rem + 2px); }
     .prep-row .prep-btn { padding: 0.4rem 1rem; border: 2px solid #2a2; border-radius: 4px; background: #fff; color: #666; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
     .prep-row .prep-btn.prep-done { border-color: #999; }
+    .prep-row .prep-btn:disabled { opacity: 0.6; cursor: default; }
+    .mi-box p.prep-warn { color: #b71c1c; font-weight: 600; }
     .prep-row .prep-help { width: 1.8rem; height: 1.8rem; padding: 0; border: 2px solid #e65100; border-radius: 50%; background: #fff; color: #e65100; font-weight: 700; cursor: pointer; }
     /* knop rechts in die rij: de bij het openen geladen kalibratie (calAutoInfo, gridcalfiles.js) */
     .cal-auto-info { margin-left: auto; }

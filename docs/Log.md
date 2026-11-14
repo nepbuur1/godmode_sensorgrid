@@ -1783,3 +1783,107 @@ to COM5.
   - All 21 served files equal the source, no page errors.
 - Not verified on the device: a successful preparation on Kalibreren (needs a sensor with a working loadcell),
   and the Admin's Grid View.
+
+### Offset compensation in Norm AutoCal; Raw value Display (2026-11-13)
+- Idea of the user: at a patient measurement the calibration still assumes the zero of the sensor at the time
+  of the calibration, while that zero may have moved. Compensate with the offsets of the preparation: add
+  (offset at calibration - offset now) to the raw value that goes into Norm AutoCal. And turn the checkbox
+  group Specials into a radio group "Raw value Display": Origineel / Met offset afgetrokken / Met offset
+  aangepast naar kalibratie-offset.
+- Agreed additions (proposed by Claude, accepted by the user): average the offset over about 1 s; freeze the
+  offsets at Record; warn for an implausible offset; keep the Raw display and the compensation apart; make
+  visible whether a recording is compensated. The compensation is on by default for the Gebruiker too.
+- The offset at calibration needs no new measurement: Herkalibreer already stores the zero tread of each
+  circle as the first knot of its curve (`calOffsetOf`). So it works with the existing calibrations.
+- Built:
+  - gridprepare.js: `offCapture` / `offFrame` / `offTick` / `offStore` (mean over 1 s, whole raw units), the
+    busy state of the button, the warning (`prepOffsetCheck`, 150 g, a first guess), `offInfoText`.
+  - gridcircle.js: `rawView` and the radio group, `acCompOn` (Admin checkbox "AutoCal: offset compenseren"),
+    `effOffsets`, `calShift`. `rawOffsetOn` / `rawOffsetShown` are gone.
+  - gridrecplay.js: `recOffsets` (taken at Record and after loading, used while playing, written to the file).
+  - gridsnapshot.js: `frame.offsets` per snapshot.
+  - Own choices: the radio buttons are grayed unless Sensor Value is Raw; measuring offsets switches Origineel
+    to Met offset afgetrokken (as the checkbox was checked before); during playback Remove Offset takes the
+    frame that is shown; no warning on the page Kalibreren.
+- Drift measurement (how large is the effect?): not done. Sensor 3, the only sensor that was sending, sends a
+  moving test pattern, and its calibration on the card comes from that pattern. The folder kalibraties holds
+  three calibration recordings (2026-08-25, 2026-11-12, 2026-11-13); they were not analysed.
+- Verified in headless Edge: new test (23 checks per role for Patient Meten / Grid View, 6 for Meting
+  Bekijken, 23 for Kalibreren), the rewritten offset test, plus all earlier tests.
+- Verified on the device (COM5), in a real browser with the test accounts:
+  - Gebruiker, Patient Meten: the button shows "Bezig met meten...", the dialog follows after 1.4 s; 128 whole
+    offsets for sensor 3; Norm AutoCal of the six calibrated circles goes from 15..25 g to what the moving test
+    pattern adds since the measurement; the recording and the snapshot carry the offsets.
+  - Onderzoeker, Patient Meten: the three choices show raw, raw - offset, and raw - offset + zero of the
+    calibration (circle without calibration: raw); grayed under Norm AutoCal.
+  - Gebruiker, Meting Bekijken: an existing recording of zzz-1 from the card (no offsets): not compensated, and
+    Info says so.
+  - All 21 served files equal the source, no page errors.
+- Not verified on the device: a real unloaded sensor (zero really at 0 g after the preparation), the warning
+  (needs a calibrated sensor far from its calibration zero), the Admin's switch and Grid View.
+
+### Live data stops now and then: investigation and a stall log (2026-11-13)
+- Report of the user: about every 10 minutes (an estimate) the sensor values in the browser stop changing for
+  some tens of seconds; Meting Voorbereiden then says that no sensor is active; after that it continues.
+- Not reproduced as such. Measured for 30 minutes (server uptime 19..49 min): a script asking
+  /api/allmeasurements 4 times per second (6799 requests) and a real browser (headless Edge) on Patient Meten
+  (14472 requests). The browser saw no stall at all; the script saw six connects that took 1, 3 or 7 s.
+- Ruled out:
+  - the sensor link: the data of sensor 3 was never older than 1 s in those 30 minutes; a forced restart of
+    the sensor is over in 1.5 s;
+  - a restart of the server other than by flashing: the uptime ran on, and Windows logged WiFi disconnects only
+    at the two flashes (20:19 and 21:34);
+  - the WiFi of the pc dropping out (same log);
+  - Claude's own test scripts on the device: at most 2.4 s for another client.
+- Three ways it can happen, each reproduced:
+  1. A connection that sends no request. The Arduino WebServer serves one client at a time and waits up to 5 s
+     (HTTP_MAX_DATA_WAIT) for the request. Reproduced with a bare TCP connection: the values freeze, the status
+     turns red after 3 s, 5.0 s later it continues. Two such connections: 10.0 s. The sensors are polled as
+     usual meanwhile. Who would open such connections at the user's is not known (a browser does that when it
+     connects ahead, for example for a link or an address it expects to be used).
+  2. A new connection from a client port that was used shortly before: the server (lwIP) still holds the closed
+     connection (TIME_WAIT, TCP_MSL 60 s, 16 connection blocks that are reused oldest first) and does not
+     accept the new one; Windows retries after 1, 3 and 7 s. Reproduced with a fixed client port: 7.0 s, and no
+     delay when 20 other connections came in between. Chrome and Edge start a second connection after 250 ms,
+     which hides this; the headless Edge indeed saw nothing.
+  3. Flashing the server: tens of seconds without data, after which an open page continues by itself (the
+     measurements need no login). The flash of 21:34 was 18 minutes before the report.
+- Not established which of these the user saw. Therefore a stall log in the page (gridstatus.js, `ssNote`): when,
+  how long and why, see the documentation. The server adds `upMs` and per sensor `drops` to
+  /api/allmeasurements. Failed requests of the live loop are counted (`ssFail`).
+- Verified in headless Edge (new test, 29 checks, plus all earlier tests) and on the device (COM5, flashed
+  22:43): two silent connections gave "10,1 s: geen antwoord van de server: het antwoord liet 10,0 s op zich
+  wachten" in the ? dialog of the status bar; all 21 served files equal the source.
+- Not done: a fix. Candidates: a time limit on the request for measurements in the page (helps for 2, not for
+  1); a shorter wait for a silent connection (the 5 s is a constant of the library).
+
+### Live data stops: the user's log, more tests, a time limit on the request (2026-11-13, late evening)
+- More from the user: Chrome on this pc, one tab (Kalibreren, Onderzoeker); Edge had the focus for 10 to 20
+  minutes (YouTube), Chrome was not minimised; right after Chrome got the focus again the data stopped for about
+  20 s.
+- The stall log in the user's Chrome: "23:18:20 - 19,9 s: geen antwoord van de server: 1 mislukte verzoeken
+  (Failed to fetch)" and "23:02:20 - 3,1 s: ... verbinding maken duurde 3,0 s". So one request hung for about
+  20 s and then failed; the page waited for it all that time (the live loop does one request at a time, and
+  Chrome lets a second request to the same address wait for the first).
+- Not reproduced. A real Chrome (own temporary profile, plain DevTools protocol; the test tool Playwright keeps a
+  page "visible" and switches Chrome's background throttling off) with the window minimised and brought back:
+  75 s, 400 s (Patient Meten, with the monitor script asking 4 times per second next to it) and 960 s
+  (Kalibreren, Chrome as the only client): no stall at the return. Seen in the 400 s run: while hidden, Chrome
+  asks about once per second, and once the server stood still for 4.9 s for every client (a connection without
+  request, way 1 of the earlier entry, now without provoking it).
+- What the 20 s is, is not established. It is not Windows giving up a connection attempt (this pc: 4 repeats of
+  the SYN, that is 31 s). It fits Windows giving up an established connection whose request is not acknowledged
+  (5 repeats with doubling pauses, about 19 s), which is what a short loss of the radio link would give; this
+  was not measured (no packet capture without administrator rights).
+- Built, because it holds whatever the cause is: a time limit of 2 s on the request for measurements
+  (`ssFetchMeasurements`), without the browser cache. A hanging request no longer holds the page for 20 s; the
+  stall lasts as long as the disturbance plus at most 2 s. The stall log now counts the time from the moment the
+  tab is visible again, names the last reason of the failed requests, and gives the three phases of the slowest
+  request.
+- Verified in headless Edge: stall-log test (41 checks, with a request that hangs: given up after 2 s and tried
+  again), plus all earlier tests.
+- Verified on the device (COM5, flashed 23:23 and 23:53): two silent connections (the server stands still for
+  10 s) give "11,0 s: geen antwoord van de server: 8 mislukte verzoeken (laatste: geen antwoord binnen 2,0 s)",
+  1 s longer than without the limit; a second client saw 9.8 s. All 21 served files equal the source.
+- Open: whether the user's stall returns, and how long it then lasts (that is now the length of the disturbance
+  itself). If it does: Chrome's own network log (chrome://net-export) of the user's Chrome.

@@ -83,6 +83,7 @@ namespace crt
 			bool hasLoadcell;
 			int32_t loadcellRaw;
 			bool snapshotRequested;
+			uint16_t drops;   // how often the sensor was marked unregistered (no answer to POLL)
 		};
 
 		const char* apSsid;
@@ -494,6 +495,7 @@ namespace crt
 							 expectedId, MAX_POLL_RETRIES);
 					sensors[expectedId].registered = false;
 					sensors[expectedId].peerAdded = false;
+					sensors[expectedId].drops++;
 
 					// Remove peer so it can be re-added after re-registration
 					esp_now_del_peer(sensors[expectedId].mac);
@@ -574,7 +576,9 @@ namespace crt
 		void handleApiAllMeasurements()
 		{
 			unsigned long nowMs = millis();
-			String json = "{\"sensors\":[";
+			// upMs (time since the server started) and drops let the page tell a restarted server and
+			// a sensor that dropped out from a server that did not answer (stall log, gridstatus.js)
+			String json = "{\"upMs\":" + String(nowMs) + ",\"sensors\":[";
 			for (int id = 1; id <= 4; id++)
 			{
 				if (id > 1) json += ",";
@@ -583,6 +587,7 @@ namespace crt
 				// ms since the last measurement of this sensor arrived, -1 if never (sensor status bar)
 				json += "\"ageMs\":" + String(s.seen ? (long)(nowMs - s.lastSeenMs) : -1L) + ",";
 				json += "\"count\":" + String(s.seen ? (int)s.measurementCount : 0) + ",";
+				json += "\"drops\":" + String((int)s.drops) + ",";
 				json += "\"hasLoadcell\":" + String(s.hasLoadcell ? "true" : "false") + ",";
 				json += "\"loadcellRaw\":" + String(s.loadcellRaw) + ",";
 				json += "\"snapshotRequested\":" + String(s.snapshotRequested ? "true" : "false") + ",";

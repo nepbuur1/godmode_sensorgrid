@@ -312,6 +312,7 @@ namespace crt
       }
       box.appendChild(miEl('div', '', info.type === 'patient' ? 'Patient-id: ' + info.patientId
                                                                : 'Geen patient-meting'));
+      box.appendChild(miEl('div', '', offInfoText(m)));   // gridprepare.js
       box.appendChild(miEl('label', '', 'Aantekening'));
       box.appendChild(miEl('div', 'mi-text', info.note.trim() ? info.note : '(geen)'));
       miButton(box.appendChild(miEl('div', 'mi-buttons')), 'Sluiten', miClose);

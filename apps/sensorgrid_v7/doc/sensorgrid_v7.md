@@ -270,7 +270,7 @@ The page titled **Sensormetingen** shows a horizontal bar per sensor for up to 8
 
 **Layout, top to bottom** (which parts are visible depends on the role and the user mode, see the table below):
 
-1. **Controls**: the fieldset **Specials** (Admin and Onderzoeker), the fieldsets **Sensor Value**, **Kleurnormalisatie**, **Display** and **Panels**, the Admin fields **Stats Filter** and **Value Filter**, and the Admin buttons for the calibration files and for **Upload Meta** / **Download Meta**.
+1. **Controls**: the fieldset **Raw value Display** (Admin and Onderzoeker), the fieldsets **Sensor Value**, **Kleurnormalisatie**, **Display** and **Panels**, the Admin fields **Stats Filter** and **Value Filter**, and the Admin buttons for the calibration files and for **Upload Meta** / **Download Meta**.
 2. **Record & Play panel** (grey border), with an **Info** button on a second row. While a recording plays: a frame slider and the **recording chart** below the panel.
 3. **Herkalibreer result panel** (teal), after a recalibration.
 4. **Snapshot panel** (purple border), with the note field of a snapshot as its last row.
@@ -286,7 +286,8 @@ In the table: ✓ = visible (in a mode: for Gebruiker and Onderzoeker), **O** = 
 | Element | Admin | Patient Meten | Meting Bekijken | Snapshots Bekijken |
 |---|---|---|---|---|
 | Live sensor data | ✓ | ✓ | – | – |
-| Specials: checkbox Show Raw with remove offset used | ✓ | **O** | **O** | **O** |
+| Raw value Display: Origineel / Met offset afgetrokken / Met offset aangepast naar kalibratie-offset | ✓ | **O** | **O** | **O** |
+| Sensor Value: checkbox AutoCal: offset compenseren | ✓ | – | – | – |
 | Meting Voorbereiden with its "?" | ✓ | ✓ | – | – |
 | Kalibratie Details | ✓ (the calibration of the browser) | ✓ (what was loaded from the card) | – | – |
 | Sensor Value | Raw, Norm SumCap, Norm IndivCap, Norm AutoCal | **O**: Raw, Norm AutoCal | **O**: Raw, Norm AutoCal (Gebruiker: fixed Norm AutoCal) | – (fixed: Norm AutoCal) |
@@ -345,10 +346,14 @@ Implementation: Admin-only elements have the class `admin-only` (hidden unless `
 The three fieldsets apply to all four sensors. Hovering 1.5 s over a radio button or a fieldset title shows a short explanation (`data-tip`).
 
 **Sensor Value**, what a circle shows:
-- **Raw**: the raw value (0..65535). Only for an Admin or Onderzoeker with **Show Raw with remove offset used** checked: minus the offset of Remove Offset / Meting Voorbereiden.
+- **Raw**: the raw value (0..65535), shown as chosen under **Raw value Display** (Admin and Onderzoeker; a Gebruiker always sees the raw value itself):
+  - **Origineel**: the raw value itself. This is the choice when the page opens; the choice is not stored.
+  - **Met offset afgetrokken**: minus the offset, so 0 without load. Measuring offsets (Remove Offset, Meting Voorbereiden) switches Origineel to this.
+  - **Met offset aangepast naar kalibratie-offset**: raw − offset + the zero of the circle's calibration. This is the value Norm AutoCal works with. A circle without calibration or without offset shows the raw value itself.
+  - The radio buttons are grayed unless Sensor Value is Raw. An Onderzoeker has the fieldset on all four pages; in Snapshots Bekijken it has no effect, because Norm AutoCal is fixed there.
 - **Norm SumCap** (Admin): grams through the per-sensor sum calibration: `calibrateSumGrams / (maxSumCaptured - avResidualNoiseSum) * (value - offset)`.
 - **Norm IndivCap** (Admin): grams through the manual per-circle calibration (up to 3 capture points, piecewise linear).
-- **Norm AutoCal**: grams from the auto-calibration knots of each circle (*Herkalibreer druksensoren*), applied to the absolute raw value without offset. Circles without knots show 0. As long as no circle has knots, choosing it shows a popup that a calibration or an upload is needed first, and the previous mode stays.
+- **Norm AutoCal**: grams from the auto-calibration knots of each circle (*Herkalibreer druksensoren*). When offsets have been measured, the raw value is first shifted so that its zero is the zero of the calibration, see *Offset compensation in Norm AutoCal*. Circles without knots show 0. As long as no circle has knots, choosing it shows a popup that a calibration or an upload is needed first, and the previous mode stays.
 
 A SumCap or IndivCap mode from a cookie or an uploaded meta falls back to Raw for other roles than Admin. The recording chart uses the same conversion (`displayValueForCircle` in `gridcircle.js`).
 
@@ -388,12 +393,13 @@ Each widget shows one sensor (module):
 ##### Selected sensor and circle panels
 
 Clicking a sensor widget selects it (green border) and opens the **selected sensor panel**. Clicking the panel or the widget again deselects it.
-- **Remove Offset** (Admin only, since 2026-11-13): takes the current values of that sensor array as the baseline (the offset), and checks **Show Raw with remove offset used**. It also measures the remaining noise for 1 s (`avResidualNoiseSum`; several sensors can be measured at the same time, `residual` in `grid.html`). Who uses the offset:
-  - **Raw**: only for an Admin or an Onderzoeker, and only while the checkbox **Show Raw with remove offset used** (fieldset **Specials**, left of Sensor Value) is checked. The checkbox is unchecked when the page opens and is not stored, like the offsets themselves. An Onderzoeker has the fieldset on all four pages (since 2026-11-13); in Snapshots Bekijken it has no visible effect, because Norm AutoCal is fixed there.
-  - **A Gebruiker never uses it**, also not when a loaded file brings offsets in its meta (`rawOffsetShown` in `gridcircle.js`). The offsets are still part of what a Gebruiker saves.
+- **Remove Offset** (Admin only, since 2026-11-13): measures the offsets of that sensor array: per circle the raw value without load, as the mean over 1 s (`offCapture` in `gridprepare.js`), in whole raw units. While a recording or snapshots are played there are no live frames, and the frame that is shown is taken. Then the remaining noise is measured for 1 s (`avResidualNoiseSum`; `residual` in `grid.html`). Several sensors can be measured at the same time. Who uses the offsets:
+  - **Raw**: an Admin or Onderzoeker, as chosen under **Raw value Display** (see *Sensor Value*).
+  - **Norm AutoCal**: every role, see *Offset compensation in Norm AutoCal*. Herkalibreer druksensoren itself does not use the offsets: the zero level is part of the calibration staircase. The button is hidden under Norm AutoCal.
 - **Meting Voorbereiden (Remove grid offsets en meet Loadcell Tarras)** (since 2026-11-13; `gridprepare.js`): a button in a row directly below the controls, on the Grid View of the Admin and on Patient Meten and Kalibreren for every role. It does for every active sensor what Remove Offset and the loadcell **Tare** do for one sensor:
   - **Active** means: the sensor is enabled (Enable Sensor) and sends measurements (the green circle of the status bar, `ssState` in `gridstatus.js`). The tare is taken only when the sensor also sends loadcell measurements (the green square).
-  - A dialog **Meting voorbereid** lists per sensor what was measured, and which sensors were skipped. Without an active sensor, or while a recording or snapshots are played (the values on the page are then not live), nothing is measured and the dialog says so (**Meting niet voorbereid**).
+  - The measurement takes 1 s (the mean, see Remove Offset); the button shows "Bezig met meten..." meanwhile. Then a dialog **Meting voorbereid** lists per sensor what was measured, and which sensors were skipped. Without an active sensor, or while a recording or snapshots are played (the values on the page are then not live), nothing is measured and the dialog says so (**Meting niet voorbereid**).
+  - **Warning for an implausible offset** (not on the page Kalibreren): when a calibrated circle would show more than 150 g without load if it were not compensated (`PREP_WARN_GRAM`, `prepOffsetCheck`), the dialog adds in red "Let op: bij sensor 3 wijkt de offset van 4 van de 6 gekalibreerde cirkels sterk af van die tijdens de kalibratie (tot ongeveer 240 g). Is het sensorgrid echt onbelast? ...". The preparation still counts. The 150 g is a first guess; there are no drift measurements yet.
   - **On the page Kalibreren** it then checks that every active sensor also sends loadcell measurements (the green square). If not, the dialog is **Voorbereiding mislukt**: "De loadcell van sensor 3 ontbreekt: hij stuurt geen metingen." and "Daardoor is de voorbereiding van de kalibratiemeting mislukt.", followed by what was measured all the same. A sensor that should not take part must be switched off first (Enable Sensor).
   - **Record only after a successful preparation** (`prepOk`, `prepSync`):
     - Until the last press has succeeded, the button has a green border and **Record** is grayed. Hovering over the grayed Record button shows after 0.3 s "De meting is nog niet voorbereid. Druk eerst op de knop Meting Voorbereiden." (a `span` around the button carries the text, as for Herkalibreer).
@@ -401,16 +407,27 @@ Clicking a sensor widget selects it (green border) and opens the **selected sens
     - **Stop** of a recording makes Record grayed and the border green again: every recording needs its own preparation. Pause does not.
     - A press that fails (nothing measured, or on Kalibreren a missing loadcell) also takes a successful preparation back. A recording that is running keeps its Record button until Stop.
     - This holds on every page with the button (Grid View of the Admin, Patient Meten, Kalibreren). Playing, loading and saving a recording do not depend on it.
-  - Like Remove Offset it checks **Show Raw with remove offset used**, so for an Admin or Onderzoeker Raw then shows the value minus the offset.
+  - Like Remove Offset it switches **Raw value Display** from Origineel to Met offset afgetrokken.
   - The tare is not written to the SD card by this button. It is in the meta of what is saved afterwards; an Onderzoeker's next Herkalibreer saves it to the card.
   - The **?** next to it opens the dialog "Meting voorbereiden": unload the loadcells and the sensor grid, then press the button; that measures the offsets so they can be compensated for.
-  - The Admin's manual calibration (Norm SumCap, Norm IndivCap, Capture Sum, Capture Indiv) always works with the value minus the offset, whatever the checkbox says, so a capture and its later use stay consistent.
-  - **Norm AutoCal ignores the offset**: its knots map the absolute raw value to grams, and the zero level is part of the calibration staircase. That is why the button is hidden under Norm AutoCal. Herkalibreer druksensoren does not use the offset either.
-  - Recorded frames and snapshots always hold the raw values. Only the meta of a saved file carries the offsets.
+  - The Admin's manual calibration (Norm SumCap, Norm IndivCap, Capture Sum, Capture Indiv) always works with the value minus the offset, whatever Raw value Display says, so a capture and its later use stay consistent.
+  - **A recording keeps the offsets of its own preparation** (`recOffsets` in `gridrecplay.js`): they are taken at Record, go into the meta of the saved file, and hold while it is played. A later Remove Offset or Meting Voorbereiden does not change them. After loading a file they are the offsets of that file.
+  - **Each snapshot keeps the offsets of its moment** (`frame.offsets`, per sensor-id; left out when there are none): live the last measured ones, from a playing recording those of the recording. A snapshot from an older file has none and uses the offsets of the meta.
+  - Recorded frames and snapshots always hold the raw values, so the compensation can be switched off or recomputed afterwards.
   - The offsets live in page memory: a reload clears them (the residual noise is kept in a cookie).
 - **Capture Sum** (Admin, Raw only): stores the sum of the displayed values as `maxSumCaptured`. Next to it are **avResidualNoiseSum** (read-only) and **Calibrate Sum Grams**, the inputs of Norm SumCap.
 - **Reset Indiv Caps** (Admin): clears the manual captures of all circles of this sensor.
 - **kalibratie_check**: while held, the circles of this sensor show their calibration version byte in colour: black = never calibrated, green = current, orange = missed 1 round, red = missed 2 or more.
+##### Offset compensation in Norm AutoCal
+Since 2026-11-13. A calibration fixes the shape of each circle's curve; the zero of a sensor can move afterwards (temperature, time, how the grid is mounted). The offsets of Meting Voorbereiden give the zero at the time of the measurement, as Tare does for the loadcell.
+
+- **Formula** (`calShift`, `displayValueForCircle` in `gridcircle.js`): Norm AutoCal looks up `raw + (calOffset − offset)` on the curve. `offset` is the measured offset of the circle, `calOffset` the raw value of the zero tread of its calibration, which is the first knot of its curve (`calOffsetOf`). Without load a circle then shows 0 g. No recalibration is needed: existing calibrations already hold the zero tread.
+- **When:** for every role, as soon as the sensor has offsets. Without offsets (also: a recording from before 2026-11-13) the raw value itself is used, as before. An Admin can switch the compensation off with **AutoCal: offset compenseren** (Sensor Value; on when the page opens, not stored), to compare.
+- **Which offsets** (`effOffsets`): while a recording plays those of the recording, while snapshots are replayed those of the snapshot shown, otherwise the last measured ones.
+- **Info** (recording and snapshots): the dialog has a line "Offsetcompensatie in Norm AutoCal: ja, voor sensor 3, met de offsets die bij deze opname horen." or "... nee, bij deze opname zijn geen offsets gemeten." (`offInfoText`).
+- **Limits:** it corrects a shifted zero only, not a changed sensitivity. It is only as good as "without load" was at the preparation: preparing with the grid loaded makes every gram value too low (hence the warning of Meting Voorbereiden).
+- The central calibration files (`current_state/`) hold no offsets.
+
 - **Enable Sensor**: when unchecked, the sensor is treated as offline: "Disabled", no display updates and no loadcell, and recordings store empty data for it.
 
 Clicking a circle selects it (blue border) and opens the **selected circle panel** (red border):
@@ -423,6 +440,13 @@ An orange bar directly below the snapshot panel, for an Admin and in Patient Met
 - The circle is green when the last measurement of that sensor is at most 3 s old (`ageMs` of `/api/allmeasurements`). A sensor that does not respond holds up the poll cycle at most ~1.2 s.
 - The square is green when the circle is green and the sensor reports `hasLoadcell`. The sensor only checks this at boot, so a loadcell unplugged later stays green until the sensor restarts.
 - The bar takes its status from the live data. While a recording or snapshot series is played back, no live data is fetched; the bar then fetches `/api/allmeasurements` itself once per second, only for the status (the values are not shown).
+- **Stall log** (diagnosis, since 2026-11-13; `ssNote` in `gridstatus.js`): every time the live measurements stayed away for more than 2 s, the page records when, how long and, as far as it can see, why. The log is kept in the browser (localStorage `gvStallLog`, the last 40) and an Admin or Onderzoeker sees the last 10 in the **?** dialog of the bar, with **Log wissen**. The causes it can tell apart:
+  - "geen antwoord van de server", with the number of failed requests and the last reason ("geen antwoord binnen 2,0 s", "Failed to fetch"), and what the browser knows of the slowest request that did succeed: how long it waited in the browser, how long connecting took and how long the answer took;
+  - "de server is opnieuw gestart": `upMs` (time since the server started, in `/api/allmeasurements`) is smaller than in the previous answer;
+  - "sensor 3 stuurde geen metingen, de server antwoordde wel", with "(de sensor is opnieuw aangemeld)" when the server had dropped the sensor (`drops` per sensor in `/api/allmeasurements`).
+  - The time a tab was not visible does not count (the browser slows the timers of a hidden tab down, to once per second and after 5 minutes partly to once per minute). After the tab becomes visible again the time counts from that moment, and the entry says "(direct nadat het tabblad weer zichtbaar werd)".
+- **Time limit on the request for measurements** (since 2026-11-13; `ssFetchMeasurements` in `gridstatus.js`, used by the live loop and by the bar): a request that has no answer within 2 s is given up, and the next round tries again over a new connection. Without the limit the page waited for that one request until the connection itself gave up: after a short disturbance that is 10 to 20 s, because TCP repeats with growing pauses. The request also skips the browser cache (`cache: 'no-store'`), which makes a second request to the same address wait for the first.
+- **Known ways the live data can stop** (measured 2026-11-13, see `docs/Log.md`): a connection to the server that sends no request keeps the web server busy for 5 s (`HTTP_MAX_DATA_WAIT` of the Arduino WebServer, which serves one client at a time), several in a row add up; a new connection from a client port that was used shortly before waits 1, 3 or 7 s (the server still holds the closed connection); and flashing or restarting the server takes tens of seconds (start-up plus the discovery window of 10 s).
 - When the page gets no answer from the server for more than 3 s (server gone, or busy with the SD card), everything turns red.
 - A tooltip on each mark says the same in words. The round **?** button at the right explains the colours.
 
@@ -611,7 +635,7 @@ The settings and calibrations of the Grid View live **in the browser**, per pc a
 | Calibration timestamps: last Tare or Calibrate per loadcell, last recalibration per sensor array | cookie `lcCalAt<id>`, localStorage `gvCalAt<id>` |
 | Last user mode (Gebruiker, Onderzoeker) | localStorage `sgUserMode` |
 | Panels checkboxes | localStorage `gvPanelpnCal`, `gvPanelpnRec`, `gvPanelpnSnap`, `gvPanelpnSs`, `gvPanelpnSv` |
-| Offsets of Remove Offset | page memory only |
+| Offsets of Remove Offset / Meting Voorbereiden | page memory only (and in the meta of saved recordings and in saved snapshots) |
 
 - **Download Meta** saves all of this except the user mode (meta version 2, plus the offsets) as `gridmeta_<datetime>.json`. **Upload Meta** applies such a file and stores it in the cookies and localStorage.
 - Every recording and snapshot file carries the same meta. Loading one therefore also replaces the calibration in this browser.

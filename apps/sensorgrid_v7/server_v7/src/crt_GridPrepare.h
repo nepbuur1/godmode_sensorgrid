@@ -1,6 +1,7 @@
 // by Marius Versteegen, 2026
 // "Meting Voorbereiden" of the Grid visualization page: one button that measures the offsets of
-// the pressure sensors and the tare of the loadcells of all active sensors. Served separately.
+// the pressure sensors and the tare of the loadcells of all active sensors. Also the measuring of
+// the offsets itself (Remove Offset). Served separately.
 
 #pragma once
 
@@ -19,10 +20,83 @@ namespace crt
     // is een nieuwe voorbereiding nodig. Op de pagina Kalibreren lukt de voorbereiding alleen als
     // elke actieve sensor ook loadcellmetingen stuurt.
 
+    // ---- Offsets meten (Remove Offset, Meting Voorbereiden) ----
+    // De offset van een cirkel = zijn ruwe waarde zonder belasting: het gemiddelde over OFF_MS.
+    // Norm AutoCal rekent ermee (calShift, gridcircle.js), dus de ruis van een enkel frame zou een
+    // vaste fout in elke gram-waarde worden. Tijdens het afspelen van een recording of snapshots
+    // komen er geen live frames: dan is de offset het getoonde frame.
+    const OFF_MS = 1000;
+    var offCap = {};   // lopende metingen, per sensor-id {start, n, sum, done}
+
+    // done(ok) (optioneel) na afloop; ok = false als er geen metingen waren.
+    function offCapture(id, done) {
+      const s = sensors[id];
+      if (s.lastValues.length === 0) { if (done) done(false); return; }
+      if (!prepLive()) { offStore(id, s.lastValues); if (done) done(true); return; }
+      const old = offCap[id];
+      offCap[id] = {start: Date.now(), n: 0, sum: null, done: done || null};
+      if (old && old.done) old.done(false);
+    }
+    // Na elk live frame (fetchAll, grid.html).
+    function offFrame() {
+      Object.keys(offCap).forEach(key => {
+        const c = offCap[key], s = sensors[key], v = s.lastValues;
+        if (!s.enabled || v.length === 0 || (c.sum !== null && c.sum.length !== v.length)) return;
+        if (c.sum === null) c.sum = v.map(() => 0);
+        for (let i = 0; i < v.length; i++) c.sum[i] += v[i];
+        c.n++;
+      });
+    }
+    // Elke ronde van de pollLoop (grid.html): metingen die lang genoeg lopen afronden.
+    function offTick() {
+      Object.keys(offCap).forEach(key => {
+        const c = offCap[key];
+        if (Date.now() - c.start < OFF_MS) return;
+        delete offCap[key];
+        if (c.n > 0) offStore(Number(key), c.sum.map(x => x / c.n));
+        if (c.done) c.done(c.n > 0);
+      });
+    }
+    // De offsets vastleggen (in hele raw-eenheden: 1 raw is een fractie van een gram), de
+    // Raw-weergave van Origineel naar "Met offset afgetrokken", en de ruismeting van 1 s starten
+    // (residual, grid.html).
+    function offStore(id, values) {
+      sensors[id].offsets = values.map(v => Math.round(v));
+      residual[id] = {start: Date.now(), samples: []};
+      if (rawView === 'orig') setRawView('minus'); else offsetViewChanged();
+    }
+
+    // De offsets die bij de recording of de snapshots horen, voor de Info-dialoog
+    // (miShowInfo, gridmeasinfo.js).
+    function offInfoText(m) {
+      const pre = 'Offsetcompensatie in Norm AutoCal: ';
+      const off = acCompOn ? '' : ' De compensatie staat nu uit (AutoCal: offset compenseren).';
+      if (m === MI_REC) {
+        const ids = SENSOR_IDS.filter(id => (recOffsets ? !!recOffsets[id] : !!sensors[id].offsets));
+        if (ids.length === 0) return pre + 'nee, bij deze opname zijn geen offsets gemeten.';
+        return pre + 'ja, voor ' + prepNames(ids.map(id => 'sensor ' + id)) + ', met de offsets die bij deze opname horen.' + off;
+      }
+      const n = snapFrames.length, own = snapFrames.filter(f => !!f.offsets).length;
+      const page = SENSOR_IDS.some(id => !!sensors[id].offsets);
+      if (n > 0 && own === n) return pre + 'ja, met de offsets die bij elke snapshot zijn vastgelegd.' + off;
+      if (own > 0) {
+        return pre + 'bij ' + own + ' van de ' + n + ' snapshots met de eigen offsets; bij de andere ' +
+          (page ? 'met de laatst gemeten offsets.' : 'niet.') + off;
+      }
+      if (page) return pre + 'ja, met dezelfde offsets voor alle snapshots.' + off;
+      return pre + 'nee, bij deze snapshots zijn geen offsets gemeten.';
+    }
+
+    // ---- De rij met Meting Voorbereiden ----
     const PREP_LABEL = 'Meting Voorbereiden (Remove grid offsets en meet Loadcell Tarras)';
+    const PREP_BUSY_LABEL = 'Bezig met meten...';
     const PREP_REC_TIP = 'De meting is nog niet voorbereid. Druk eerst op de knop Meting Voorbereiden.';
+    // Waarschuwing als een cirkel zonder de compensatie onbelast meer dan zoveel gram zou tonen:
+    // dan is het grid waarschijnlijk niet onbelast (of de sensor is sterk verlopen).
+    const PREP_WARN_GRAM = 150;
     // Is de laatste voorbereiding gelukt (sinds de pagina is geopend en sinds de laatste Stop)?
     var prepOk = false;
+    var prepBusy = false;
 
     // Na accPage (de rol en de modus zijn bekend). In Meting bekijken en Snapshots bekijken is er
     // geen live data: daar komt de rij niet.
@@ -65,6 +139,15 @@ namespace crt
       prepOk = ok;
       prepSync();
     }
+    // Tijdens het meten (OFF_MS): de knop toont dat en is niet te kiezen; hij houdt zijn breedte.
+    function prepSetBusy(busy) {
+      prepBusy = busy;
+      const b = document.getElementById('btnPrep');
+      if (!b) return;
+      if (busy) b.style.minWidth = b.offsetWidth + 'px';
+      b.textContent = busy ? PREP_BUSY_LABEL : PREP_LABEL;
+      b.disabled = busy;
+    }
 
     function prepHelp() {
       const box = miOpen('Meting voorbereiden');
@@ -78,23 +161,71 @@ namespace crt
     function prepLive() {
       return !(snapReplaying && snapFrames.length > 0) && recState !== 'playing' && recState !== 'playpaused';
     }
+    // "sensor 1", "sensor 1 en sensor 2", "sensor 1, sensor 2 en sensor 3"
+    function prepNames(list) {
+      return list.length <= 1 ? list.join('') : list.slice(0, -1).join(', ') + ' en ' + list[list.length - 1];
+    }
+
+    // De gekalibreerde cirkels van sensor id waarvan de offset ver van het nulpunt van hun
+    // kalibratie ligt: {n, total, maxGram}, of null als er geen is.
+    function prepOffsetCheck(id) {
+      const s = sensors[id];
+      let n = 0, total = 0, maxGram = 0;
+      (s.offsets || []).forEach((off, i) => {
+        const pw = s.pwl && s.pwl[i];
+        if (!pw || pw.length < 2) return;
+        total++;
+        const g = Math.abs(pwlLookup(off, pw) - pw[0].gram);
+        if (g > PREP_WARN_GRAM) n++;
+        if (g > maxGram) maxGram = g;
+      });
+      return n > 0 ? {n: n, total: total, maxGram: maxGram} : null;
+    }
 
     function prepRun() {
+      if (prepBusy) return;
       if (!prepLive()) {
         prepSet(false);
         prepResult('Meting niet voorbereid', ['Meting voorbereiden kan alleen met live metingen: niet tijdens het afspelen van ' +
           'een recording of van snapshots. Er is niets gemeten.'], [], []);
         return;
       }
-      const done = [], skipped = [], noLc = [];
+      const active = [], skipped = [];
       SENSOR_IDS.forEach(id => {
-        const s = sensors[id], st = ssState(id);
-        if (!s.enabled || !st.grid || s.lastValues.length === 0) { skipped.push('sensor ' + id); return; }
-        removeOffset(id);
-        if (st.lc) lcTare(id); else noLc.push('sensor ' + id);
-        done.push('Sensor ' + id + ': offsets van de druksensoren gemeten, ' +
-          (st.lc ? 'tarra van de loadcell gemeten' : 'geen tarra (stuurt geen loadcellmetingen)'));
+        const s = sensors[id];
+        if (!s.enabled || !ssState(id).grid || s.lastValues.length === 0) skipped.push('sensor ' + id); else active.push(id);
       });
+      if (active.length === 0) {
+        prepSet(false);
+        prepResult('Meting niet voorbereid', ['Geen enkele sensor is actief (aan, en stuurt metingen). Er is niets gemeten.'], [], []);
+        return;
+      }
+      // de offsets: het gemiddelde over OFF_MS, daarna verder in prepFinish
+      prepSetBusy(true);
+      const got = {};
+      let pending = active.length;
+      active.forEach(id => removeOffset(id, ok => {
+        got[id] = ok;
+        if (--pending === 0) prepFinish(active, skipped, got);
+      }));
+    }
+    function prepFinish(active, skipped, got) {
+      prepSetBusy(false);
+      const done = [], noLc = [], warn = [];
+      active.forEach(id => {
+        if (!got[id]) { skipped.push('sensor ' + id); return; }   // viel weg tijdens het meten
+        const lc = ssState(id).lc;
+        if (lc) lcTare(id); else noLc.push('sensor ' + id);
+        done.push('Sensor ' + id + ': offsets van de druksensoren gemeten, ' +
+          (lc ? 'tarra van de loadcell gemeten' : 'geen tarra (stuurt geen loadcellmetingen)'));
+        const far = prepOffsetCheck(id);
+        if (far && umPage !== 'kalibreren') {
+          warn.push('Let op: bij sensor ' + id + ' wijkt de offset van ' + far.n + ' van de ' + far.total +
+            ' gekalibreerde cirkels sterk af van die tijdens de kalibratie (tot ongeveer ' + Math.round(far.maxGram) +
+            ' g). Is het sensorgrid echt onbelast? Zo niet: ontlast het en druk opnieuw op Meting Voorbereiden.');
+        }
+      });
+      skipped.sort();
       if (done.length === 0) {
         prepSet(false);
         prepResult('Meting niet voorbereid', ['Geen enkele sensor is actief (aan, en stuurt metingen). Er is niets gemeten.'], [], []);
@@ -104,18 +235,17 @@ namespace crt
       // Kalibreren: zonder loadcell kan een sensor niet gekalibreerd worden.
       if (umPage === 'kalibreren' && noLc.length > 0) {
         prepSet(false);
-        const names = noLc.length === 1 ? noLc[0] : noLc.slice(0, -1).join(', ') + ' en ' + noLc[noLc.length - 1];
         prepResult('Voorbereiding mislukt', [
-          (noLc.length === 1 ? 'De loadcell van ' + names + ' ontbreekt: hij stuurt geen metingen.'
-                             : 'De loadcellen van ' + names + ' ontbreken: ze sturen geen metingen.'),
+          (noLc.length === 1 ? 'De loadcell van ' + noLc[0] + ' ontbreekt: hij stuurt geen metingen.'
+                             : 'De loadcellen van ' + prepNames(noLc) + ' ontbreken: ze sturen geen metingen.'),
           'Daardoor is de voorbereiding van de kalibratiemeting mislukt.',
-          'Wel gemeten met de waarden van dit moment:'], done, after);
+          'Wel gemeten (gemiddeld over 1 seconde):'], done, after);
         return;
       }
       prepSet(true);
-      prepResult('Meting voorbereid', ['Gemeten met de waarden van dit moment:'], done, after);
+      prepResult('Meting voorbereid', ['Gemeten (gemiddeld over 1 seconde):'], done, after, warn);
     }
-    function prepResult(title, intro, items, after) {
+    function prepResult(title, intro, items, after, warn) {
       const box = miOpen(title);
       intro.forEach(t => box.appendChild(miEl('p', '', t)));
       if (items.length > 0) {
@@ -123,6 +253,7 @@ namespace crt
         items.forEach(t => ul.appendChild(miEl('li', '', t)));
       }
       after.forEach(t => box.appendChild(miEl('p', '', t)));
+      (warn || []).forEach(t => box.appendChild(miEl('p', 'prep-warn', t)));
       miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
     }
 )rawliteral";

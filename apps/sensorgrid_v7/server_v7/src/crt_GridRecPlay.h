@@ -14,6 +14,16 @@ namespace crt
     // {kind:'calibration', calibratedAt, tool, version} na "Herkalibreer druksensoren" of na
     // upload van zo'n bestand. Gaat mee in de download (metaAppendForExport).
     var recordingTag = null;
+    // De offsets die bij de recording horen, per sensor-id (null = geen): vastgelegd bij Record
+    // of uit het geladen bestand. Een latere Meting Voorbereiden verandert ze niet; ze gelden bij
+    // het afspelen (effOffsets, gridcircle.js) en gaan mee in het bestand (metaAppendForExport).
+    // null = geen recording.
+    var recOffsets = null;
+    function recOffsetsNow() {
+      var o = {};
+      SENSOR_IDS.forEach(function(id) { o[id] = sensors[id].offsets; });
+      return o;
+    }
     function recExportTag() {
       return recordingTag || {kind: 'normal', calibratedAt: null, tool: 'web', version: 1};
     }
@@ -45,6 +55,7 @@ namespace crt
       recFrames = [];
       playIdx = 0;
       recordingTag = null;
+      recOffsets = recOffsetsNow();
       miReset(MI_REC);
       if (typeof acOnRecordingLoaded === 'function') acPreview = null;
       recState = 'recording';
@@ -65,6 +76,7 @@ namespace crt
       recFrames = [];
       playIdx = 0;
       recordingTag = null;
+      recOffsets = null;
       miReset(MI_REC);
       recState = 'idle';
       ['btnRecord', 'btnPlay'].forEach(function(b) { document.getElementById(b).classList.remove('rec-active', 'play-active'); });
@@ -194,6 +206,7 @@ namespace crt
         recordingTag = (split.meta && split.meta.recording && split.meta.recording.kind === 'calibration')
           ? split.meta.recording : null;
         if (split.meta) applyMetaState(split.meta);
+        recOffsets = recOffsetsNow();
         miLoaded(MI_REC, split.meta, name, fromSd);
         if (typeof acOnRecordingLoaded === 'function') acOnRecordingLoaded();
         recState = 'stopped';

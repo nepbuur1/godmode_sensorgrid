@@ -47,10 +47,131 @@ namespace crt
       ssRefresh();
     }
 
+    // De metingen ophalen met een tijdslimiet; null als het niet lukt. Zonder limiet wacht de
+    // browser op dat ene verzoek tot de verbinding het zelf opgeeft: na een storing van een paar
+    // seconden is dat 10 tot 20 s (TCP herhaalt met steeds langere tussenpozen). Na de limiet
+    // probeert de volgende ronde het opnieuw over een nieuwe verbinding. 'no-store': niet via de
+    // cache van de browser, die een tweede verzoek naar hetzelfde adres op het eerste laat wachten.
+    const SS_FETCH_MS = 2000;
+    async function ssFetchMeasurements() {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), SS_FETCH_MS);
+      try {
+        const res = await fetch('/api/allmeasurements', {cache: 'no-store', signal: ctl.signal});
+        if (!res.ok) { ssFail('HTTP ' + res.status); return null; }
+        return await res.json();
+      } catch (e) {
+        ssFail(ctl.signal.aborted ? 'geen antwoord binnen ' + ssSec(SS_FETCH_MS) : (e && e.message));
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     function ssUpdate(all) {
+      const now = Date.now();
+      ssNote(all, now);
       ssLast = all;
-      ssLastMs = Date.now();
+      ssLastMs = now;
       ssRefresh();
+    }
+
+    // ---- Haperingenlog (diagnose) ----
+    // Elke keer dat de live metingen langer dan SS_GAP_MS wegbleven: wanneer, hoe lang en, voor
+    // zover de pagina dat kan zien, waardoor. Bewaard in deze browser (localStorage gvStallLog) en
+    // te zien in de uitleg van de statusbalk (Admin, Onderzoeker).
+    //   - geen antwoord van de server: de tijd tussen twee antwoorden. De browser weet van het
+    //     traagste verzoek of het verbinden zo lang duurde of het wachten op het antwoord.
+    //   - de server is opnieuw gestart: upMs van het antwoord is kleiner dan dat van het vorige.
+    //   - een sensor stuurde geen metingen terwijl de server wel antwoordde (ageMs); drops telt
+    //     hoe vaak de server de sensor heeft afgemeld.
+    // Een tabblad dat niet zichtbaar is, wordt door de browser afgeremd (tot een keer per minuut):
+    // dat telt niet mee. Na het weer zichtbaar worden telt de tijd vanaf dat moment.
+    const SS_GAP_MS = 2000;
+    const SS_LOG_MAX = 40;
+    let ssLog = [];
+    try { ssLog = JSON.parse(localStorage.getItem('gvStallLog') || '[]'); } catch (e) { ssLog = []; }
+    if (!Array.isArray(ssLog)) ssLog = [];
+    let ssPrevUp = null;                // upMs van het vorige antwoord
+    let ssVisibleMs = 0;                // sinds wanneer het tabblad weer zichtbaar is
+    let ssFails = 0, ssFailText = '';   // mislukte verzoeken sinds het laatste antwoord
+    const ssStale = {};                 // per sensor-id {since, drops}: stuurt niets, de server antwoordt wel
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ssVisibleMs = Date.now(); });
+    function ssSec(ms) { return (ms / 1000).toFixed(1).replace('.', ',') + ' s'; }
+    function ssFail(text) { ssFails++; ssFailText = String(text); }
+    function ssLogAdd(atMs, ms, what) {
+      ssLog.push({at: new Date(atMs).toISOString(), ms: Math.round(ms), what: what});
+      if (ssLog.length > SS_LOG_MAX) ssLog = ssLog.slice(-SS_LOG_MAX);
+      try { localStorage.setItem('gvStallLog', JSON.stringify(ssLog)); } catch (e) {}
+    }
+    // Het traagste verzoek om metingen sinds de vorige keer, volgens de browser. Maakt ook de
+    // buffer van de browser leeg (die is anders na 250 verzoeken vol).
+    function ssSlowest() {
+      let best = null;
+      try {
+        performance.getEntriesByType('resource').forEach(e => {
+          if (e.name.indexOf('/api/allmeasurements') >= 0 && (!best || e.duration > best.duration)) best = e;
+        });
+        performance.clearResourceTimings();
+      } catch (e) {}
+      return best;
+    }
+    function ssNote(all, now) {
+      const slow = ssSlowest();
+      const from = Math.max(ssLastMs, ssVisibleMs);
+      const gap = ssLastMs ? now - from : 0;
+      const up = typeof all.upMs === 'number' ? all.upMs : null;
+      if (gap > SS_GAP_MS && document.visibilityState === 'visible') {
+        let what;
+        if (up !== null && ssPrevUp !== null && up < ssPrevUp) {
+          what = 'de server is opnieuw gestart (' + ssSec(up) + ' voor het eerste antwoord)';
+        } else {
+          const parts = [];
+          if (slow && slow.duration > 1000 && slow.requestStart > 0) {
+            // de drie fasen van het traagste verzoek: wachten in de browser (op een vrije verbinding
+            // of op een eerder verzoek naar hetzelfde adres), verbinding maken, wachten op het antwoord
+            const queued = slow.connectStart - slow.startTime, conn = slow.connectEnd - slow.connectStart;
+            const wait = slow.responseStart - slow.requestStart;
+            const ph = [];
+            if (queued > 500) ph.push('wachtte ' + ssSec(queued) + ' in de browser');
+            if (conn > 500) ph.push('verbinding maken duurde ' + ssSec(conn));
+            if (wait > 500) ph.push('het antwoord liet ' + ssSec(wait) + ' op zich wachten');
+            if (ph.length) parts.push('traagste verzoek ' + ssSec(slow.duration) + ': ' + ph.join(', '));
+          }
+          if (ssFails > 0) parts.push(ssFails + ' mislukte verzoeken (laatste: ' + ssFailText + ')');
+          what = 'geen antwoord van de server' + (parts.length ? ': ' + parts.join('; ') : '');
+        }
+        if (ssVisibleMs > ssLastMs) what += ' (direct nadat het tabblad weer zichtbaar werd)';
+        ssLogAdd(from, gap, what);
+      }
+      ssFails = 0;
+      if (up !== null) ssPrevUp = up;
+      (Array.isArray(all.sensors) ? all.sensors : []).forEach(d => {
+        const old = typeof d.ageMs === 'number' && d.ageMs > SS_MAX_AGE_MS;
+        const st = ssStale[d.id];
+        if (old && !st) {
+          ssStale[d.id] = {since: now - d.ageMs, drops: d.drops};
+        } else if (!old && st) {
+          delete ssStale[d.id];
+          if (d.ageMs >= 0) {
+            ssLogAdd(st.since, now - st.since, 'sensor ' + d.id + ' stuurde geen metingen, de server antwoordde wel' +
+              (typeof d.drops === 'number' && d.drops !== st.drops ? ' (de sensor is opnieuw aangemeld)' : ''));
+          }
+        }
+      });
+    }
+    function ssShowLog(box) {
+      box.appendChild(miEl('p', '', ssLog.length === 0 ? 'Haperingen in de live metingen: geen vastgelegd (in deze browser).'
+        : 'Haperingen in de live metingen (in deze browser; de laatste ' + Math.min(10, ssLog.length) + ' van ' + ssLog.length + '):'));
+      if (ssLog.length === 0) return;
+      const ul = box.appendChild(miEl('ul', 'cal-summary'));
+      ssLog.slice(-10).reverse().forEach(x => ul.appendChild(miEl('li', '', recFmtLocal(x.at, true) + ' \u2013 ' + ssSec(x.ms) + ': ' + x.what)));
+    }
+    function ssLogClear() {
+      ssLog = [];
+      try { localStorage.removeItem('gvStallLog'); } catch (e) {}
+      miClose();
+      ssShowHelp();
     }
 
     function ssSet(el, on, text) {
@@ -85,11 +206,8 @@ namespace crt
       // de live-lus levert al (elke 100 ms); de halve periode, want ssLastMs ligt net na de vorige tik
       if (Date.now() - ssLastMs < SS_STATUS_POLL_MS / 2) return;
       ssPolling = true;
-      try {
-        const res = await fetch('/api/allmeasurements');
-        if (res.ok) ssUpdate(await res.json());
-      } catch (e) {
-      }
+      const all = await ssFetchMeasurements();
+      if (all) ssUpdate(all);
       ssPolling = false;
     }
 
@@ -102,7 +220,12 @@ namespace crt
         'Rood: er komen geen loadcellmetingen binnen (geen loadcell aangesloten, of de sensor zelf stuurt niets).'));
       box.appendChild(miEl('p', 'pid-note', 'Voorbeeld: een groene cirkel met een rood vierkant onder "Sensor 1" betekent ' +
         'dat sensor 1 wel metingen van zijn druksensoren stuurt, maar geen loadcellmetingen.'));
-      miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
+      const row = miEl('div', 'mi-buttons');
+      if (isAdmin || userRole === ROLE_ONDERZOEKER) {
+        ssShowLog(box);
+        if (ssLog.length > 0) miButton(row, 'Log wissen', ssLogClear);
+      }
+      miButton(box.appendChild(row), 'OK', miClose);
     }
 
     // De timers pas als de pagina er is: de scripts na dit bestand (met SENSOR_IDS) laden nog.

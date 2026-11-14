@@ -30,6 +30,11 @@ namespace crt
           loadcellRaw: snapLoadcellRaw(s)
         };
       })};
+      // de offsets die nu gelden (effOffsets, gridcircle.js) horen bij deze snapshot: een latere
+      // Meting Voorbereiden verandert ze niet
+      const off = {};
+      SENSOR_IDS.forEach(id => { const o = effOffsets(sensors[id]); if (o) off[id] = o; });
+      if (Object.keys(off).length > 0) frame.offsets = off;
       snapFrames.push(frame);
       miContentChanged(MI_SNAP);
       snapUpdateUI();
