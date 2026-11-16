@@ -91,6 +91,10 @@ namespace crt
     const PREP_LABEL = 'Meting Voorbereiden (Remove grid offsets en meet Loadcell Tarras)';
     const PREP_BUSY_LABEL = 'Bezig met meten...';
     const PREP_REC_TIP = 'De meting is nog niet voorbereid. Druk eerst op de knop Meting Voorbereiden.';
+    // Een loadcell die metingen stuurt, moet gekalibreerd zijn (lcIsCalibrated, gridloadcell.js).
+    // Een Gebruiker ziet het loadcell-venster met de "?" niet: hij vraagt het aan een Onderzoeker.
+    const PREP_LC_UNCAL = 'De loadcell is nog niet gekalibreerd. Klik op het vraagteken naast de Kalibreer knop van de loadcell voor informatie hoe je dat kunt doen.';
+    const PREP_LC_UNCAL_GEBRUIKER = 'De loadcell is nog niet gekalibreerd. Vraag een Onderzoeker om de loadcell te kalibreren.';
     // Waarschuwing als een cirkel zonder de compensatie onbelast meer dan zoveel gram zou tonen:
     // dan is het grid waarschijnlijk niet onbelast (of de sensor is sterk verlopen).
     const PREP_WARN_GRAM = 150;
@@ -182,7 +186,28 @@ namespace crt
       return n > 0 ? {n: n, total: total, maxGram: maxGram} : null;
     }
 
-    function prepRun() {
+    // De loadcell-kalibratie van de sensoren in ids is ouder dan een dag (lcCalOld): eerst navragen.
+    // Ja = verder met de voorbereiding, Nee = afgebroken (er is niets gemeten).
+    function prepAskOld(ids) {
+      const when = id => sensors[id].lcCalAt ? recFmtLocal(sensors[id].lcCalAt) : 'een onbekend tijdstip';
+      const box = miOpen('Loadcell kalibratie');
+      if (ids.every(id => when(id) === when(ids[0]))) {
+        box.appendChild(miEl('p', '', 'De laatste loadcell kalibratie is van ' + when(ids[0]) + '.'));
+      } else {
+        box.appendChild(miEl('p', '', 'De laatste loadcell kalibratie is van:'));
+        const ul = box.appendChild(miEl('ul', 'cal-summary'));
+        ids.forEach(id => ul.appendChild(miEl('li', '', 'Sensor ' + id + ': ' + when(id))));
+      }
+      box.appendChild(miEl('p', '', 'Is dat acceptabel?'));
+      const row = box.appendChild(miEl('div', 'mi-buttons'));
+      const yes = miButton(row, 'Ja, ga verder', () => { miClose(); prepRun(true); });
+      yes.id = 'prepOldYes';
+      yes.style.whiteSpace = 'nowrap';   // de lange knop ernaast mag breken, deze niet
+      miButton(row, 'Nee, ik wil eerst een nieuwe kalibratie maken', miClose).id = 'prepOldNo';
+    }
+
+    // confirmed === true: de vraag over een oude loadcell-kalibratie is met Ja beantwoord.
+    function prepRun(confirmed) {
       if (prepBusy) return;
       if (!prepLive()) {
         prepSet(false);
@@ -200,6 +225,17 @@ namespace crt
         prepResult('Meting niet voorbereid', ['Geen enkele sensor is actief (aan, en stuurt metingen). Er is niets gemeten.'], [], []);
         return;
       }
+      // de loadcellen die metingen sturen: gekalibreerd, en niet te lang geleden?
+      const lcIds = active.filter(id => ssState(id).lc);
+      const uncal = lcIds.filter(id => !lcIsCalibrated(sensors[id]));
+      if (uncal.length > 0) {
+        prepSet(false);
+        prepResult('Meting niet voorbereid', [userRole === 0 ? PREP_LC_UNCAL_GEBRUIKER : PREP_LC_UNCAL,
+          'Het gaat om de loadcell van ' + prepNames(uncal.map(id => 'sensor ' + id)) + '. Er is niets gemeten.'], [], []);
+        return;
+      }
+      const old = lcIds.filter(id => lcCalOld(sensors[id]));
+      if (old.length > 0 && confirmed !== true) { prepAskOld(old); return; }
       // de offsets: het gemiddelde over OFF_MS, daarna verder in prepFinish
       prepSetBusy(true);
       const got = {};

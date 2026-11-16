@@ -272,9 +272,9 @@ Without a login, `/` and `/grid` redirect to `/login`. The measurement APIs (`/a
 | | Admin | Onderzoeker | Gebruiker |
 |---|---|---|---|
 | After login | Grid View | Home | Home |
-| Navigation bar | Home, Grid View | Home, Patient Meten, Meting Bekijken, Snapshots Bekijken, Kalibreren | Home, Patient Meten, Meting Bekijken, Snapshots Bekijken |
+| Navigation bar | Home, Grid View | Home, Patient Meten, Meting Bekijken, Grid Kalibreren | Home, Patient Meten, Meting Bekijken |
 | User menu (top right) | Mijn Account, Account aanmaken, Accounts beheren, Uitloggen | same as Admin | Mijn Account, Uitloggen |
-| Grid View | everything, including the calibration tools | one of three user modes, with more display options than a Gebruiker, plus the page Kalibreren (see *Grid View*) | one of three user modes (see *Grid View*) |
+| Grid View | everything, including the calibration tools | one of three user modes, with more display options than a Gebruiker, plus the page Grid Kalibreren (see *Grid View*) | one of three user modes (see *Grid View*) |
 
 - The navigation bar is drawn by `navRender` in `account.js`. The link of the current page is white and does nothing when clicked, because a reload would lose unsaved data.
 - Before login (on the login page) the bar shows Home and Grid View; both lead back to the login page.
@@ -292,7 +292,7 @@ Without a login, `/` and `/grid` redirect to `/login`. The measurement APIs (`/a
 #### Home page (`/`)
 
 - **Admin**: "U bent ingelogd als admin." and a button **Open Grid View**.
-- **Onderzoeker / Gebruiker**: "Wat wilt u doen?" with the buttons **Patient Meten**, **Meting Bekijken** and **Snapshots bekijken**, and for an Onderzoeker also **Kalibreren**. Each opens the Grid View in that user mode (`/grid?mode=meten|bekijken|snapshots`, the same as the matching navigation links).
+- **Onderzoeker / Gebruiker**: "Wat wilt u doen?" with the buttons **Patient Meten**, **Meting Bekijken** and **Snapshots bekijken**, and for an Onderzoeker also **Grid Kalibreren**. Each opens the Grid View in that user mode (`/grid?mode=meten|bekijken|snapshots`, the same as the matching navigation links).
 
 #### Test page (`/test`)
 
@@ -303,7 +303,7 @@ The page titled **Sensormetingen** shows a horizontal bar per sensor for up to 8
 **Layout, top to bottom** (which parts are visible depends on the role and the user mode, see the table below):
 
 1. **Controls**: the fieldset **Raw value Display** (Admin and Onderzoeker), the fieldsets **Sensor Value**, **Kleurnormalisatie**, **Display** and **Panels**, the Admin fields **Stats Filter** and **Value Filter**, and the Admin buttons for the calibration files and for **Upload Meta** / **Download Meta**.
-2. **Record & Play panel** (grey border), with an **Info** button on a second row. While a recording plays: a frame slider and the **recording chart** below the panel.
+2. **Record & Play panel** (grey border), with an **Info** button on a second row. While a recording plays: a frame slider, the **recording chart** and the bar of the **recording-snapshots** below the panel.
 3. **Herkalibreer result panel** (teal), after a recalibration.
 4. **Snapshot panel** (purple border), with the note field of a snapshot as its last row.
 5. **Sensor status bar** (orange; Admin, and Patient Meten).
@@ -311,11 +311,11 @@ The page titled **Sensormetingen** shows a horizontal bar per sensor for up to 8
 7. **Selected sensor panel** (green border) and **selected circle panel** (red border), when a sensor or circle is selected.
 8. Status line "Laatste update: <time>".
 
-**What each role sees.** Only an Admin has the full Grid View. A Gebruiker and an Onderzoeker always work in one of three user modes: **Patient Meten** (record and save), **Meting Bekijken** (load and view a recording) and **Snapshots Bekijken** (load and view a snapshot series). An Onderzoeker sees more than a Gebruiker in Patient Meten and Meting Bekijken; Snapshots Bekijken is the same for both. An Onderzoeker also has the page **Kalibreren**: Patient Meten with Herkalibreer druksensoren (column Patient Meten below, plus that button).
+**What each role sees.** Only an Admin has the full Grid View. A Gebruiker and an Onderzoeker always work in one of the user modes: **Patient Meten** (record and save) and **Meting Bekijken** (load and view a recording). The third mode, **Snapshots Bekijken** (load and view a snapshot series), is switched off since 2026-11-14 (see *Snapshots for a Gebruiker and an Onderzoeker*); its column below describes the page as it still is in the code. An Onderzoeker sees more than a Gebruiker in Patient Meten and Meting Bekijken. An Onderzoeker also has the page **Grid Kalibreren**: Patient Meten with Herkalibreer druksensoren (column Patient Meten below, plus that button).
 
 In the table: ✓ = visible (in a mode: for Gebruiker and Onderzoeker), **O** = for an Onderzoeker only, – = hidden.
 
-| Element | Admin | Patient Meten | Meting Bekijken | Snapshots Bekijken |
+| Element | Admin | Patient Meten | Meting Bekijken | Snapshots Bekijken (switched off) |
 |---|---|---|---|---|
 | Live sensor data | ✓ | ✓ | – | – |
 | Raw value Display: Origineel / Met offset afgetrokken / Met offset aangepast naar kalibratie-offset | ✓ | **O** | **O** | **O** |
@@ -326,23 +326,23 @@ In the table: ✓ = visible (in a mode: for Gebruiker and Onderzoeker), **O** = 
 | Kleurnormalisatie | ✓ | **O** | **O** (Gebruiker: fixed MaxFixed) | **O** (Gebruiker: fixed MaxFixed) |
 | Display (Grays / Colors) | ✓ | **O** | ✓ | ✓ |
 | Panels: checkboxes Kalibratie / Meta, Recording | ✓ | – | – | – |
-| Panels: checkbox Snapshots | ✓ | ✓ | ✓ | – |
+| Panels: checkbox Snapshots | ✓ | ✓ | – (no Panels group here) | – |
 | Panels: checkbox Stoplichten | ✓ | ✓ | – | – |
 | Panels: checkbox Sensor View | ✓ | **O** | – | – |
 | Stats Filter, Value Filter | ✓ | – (0.9 / 0.5) | – (0.9 / 0.5) | – (0.9 / 0.5) |
-| Calibration files: Upload / Download / Laden / Opslaan of LoadcellKalibratie and SensorgridKalibratie | ✓ | – | – | – |
+| Calibration files: Upload / Download / Laden / Opslaan of Loadcelcal_voor_gridcal, Loadcelcal_voor_patientmeting and SensorgridKalibratie | ✓ | – | – | – |
 | Upload Meta, Download Meta | ✓ | – | – | – |
 | Record, Pause, Stop | ✓ | ✓ | – | – |
-| Play, Pause (playback) | ✓ | – (**O** on the page Kalibreren) | ✓ | – |
+| Play, Pause (playback) | ✓ | – (**O** on the page Grid Kalibreren) | ✓ | – |
 | Recording: Download (pc) | ✓ | – (Onderzoeker: Opslaan also downloads) | – | – |
 | Recording: Upload (pc) | ✓ | – | – | – |
 | Recording: Opslaan (SD card) | ✓ | ✓ | – | – |
 | Recording: Laden (SD card) | ✓ | – | ✓ (Onderzoeker: also a calibration recording) | – |
-| Herkalibreer druksensoren | ✓ | – (**O** on the page Kalibreren) | – | – |
-| Snapshot, Clear Snapshots | ✓ | ✓ | ✓ | – |
+| Herkalibreer druksensoren | ✓ | – (**O** on the page Grid Kalibreren) | – | – |
+| Snapshot, Clear Snapshots | ✓ | ✓ (usable from Record to Stop only) | – | – |
 | Snapshots: Download, Upload (pc) | ✓ | – | – | – |
-| Snapshots: Opslaan (SD card) | ✓ | ✓ | ✓ | – |
-| Note of a snapshot | ✓ (editable; in replay for the shown snapshot) | ✓ (last snapshot) | ✓ (last snapshot) | ✓ (read-only, the shown snapshot) |
+| Snapshots: Opslaan (SD card) | ✓ | – | – | – |
+| Note of a snapshot | ✓ (editable; in replay for the shown snapshot) | ✓ (last snapshot; from Record to Stop only) | – | ✓ (read-only, the shown snapshot) |
 | Snapshots: Laden (SD card) | ✓ | – | – | ✓ (Onderzoeker: also a series without a patient-ID) |
 | Snapshot Replay, Stop Snapshot Replay | ✓ | – | – | – (replay starts by itself after Laden) |
 | Step Back / Forward, Goto First / Last | ✓ | – | – | ✓ |
@@ -360,19 +360,19 @@ Implementation: Admin-only elements have the class `admin-only` (hidden unless `
 
 **User modes (Gebruiker and Onderzoeker):**
 - The mode comes from `?mode=`, or else from the last choice (localStorage `sgUserMode`). Without any choice the user is sent back to Home. The page title (heading and browser tab) is the mode: Patient Meten, Meting Bekijken or Snapshots Bekijken.
-- **Patient Meten**: Record, Stop, then the Opslaan dialog for a patient measurement follows at once. Snapshots are saved with their own Opslaan. For a Gebruiker the sensor widgets are hidden; the sensor status bar shows whether every sensor and loadcell delivers data.
+- **Patient Meten**: Record, Stop, then the Opslaan dialog for a patient measurement follows at once. Snapshots can be taken from Record to Stop only and are kept in the recording (see *Recording-snapshots*). For a Gebruiker the sensor widgets are hidden; the sensor status bar shows whether every sensor and loadcell delivers data.
   - **Onderzoeker**: also Sensor Value, Kleurnormalisatie and Display, and the sensor widgets with the incoming measurements (with the loadcell controls, and the selected sensor panel after a click on a widget). There is no Download button: **Opslaan** (recording and snapshots) also downloads the same file to the pc, see *SD card*.
-- **Kalibreren** (Onderzoeker only, `/grid?mode=kalibreren`): the same page as Patient Meten (`userMode` is `'meten'`, `umPage` is `'kalibreren'`; `base` in `USER_MODES`), with these differences:
+- **Grid Kalibreren** (Onderzoeker only, `/grid?mode=kalibreren`; called Kalibreren until 2026-11-15): the same page as Patient Meten (`userMode` is `'meten'`, `umPage` is `'kalibreren'`; `base` in `USER_MODES`), with these differences:
   - **Herkalibreer druksensoren** is available in the record panel.
   - **Play** and its **Pause** are available (since 2026-11-14, `oz-kalibreren`), to play the recording that was just made and check the force staircase in the chart. While it plays, the page shows the recording instead of live data, and Meting Voorbereiden answers that it needs live measurements. Play again returns to live data. There is no Laden here on purpose: a loaded file brings its own loadcell and sensor calibration in its meta, and on this page Herkalibreer would write that to the SD card. An Onderzoeker loads a calibration recording on Meting Bekijken.
   - A recording is saved as a calibration recording (folder `kalibraties`, no patient-ID) instead of a patient measurement.
   - After Stop no Opslaan dialog opens, because the next step is usually Herkalibreer. Instead the page asks before the recording is lost, see *Leaving the page*.
   - A Gebruiker who opens this URL is sent to Home.
-- **Meting Bekijken**: Laden a recording of a patient from the SD card (it starts playing at once), view it, take snapshots of it and save those. An **Onderzoeker** also has Sensor Value and Kleurnormalisatie here, and chooses them freely (stored in the cookies as usual). For an Onderzoeker Laden first asks the kind, so a calibration recording can be viewed here too (since 2026-11-14). The Snapshot button is grayed until a recording is loaded ("Laad eerst een recording."). A circle can still be clicked to select it for the recording chart.
-- **Snapshots Bekijken**: Laden a snapshot series from the SD card. The replay starts at once, with the Step/Goto buttons and (from 4 snapshots) a slider. For an **Onderzoeker** the display controls work as on Meting Bekijken (Raw value Display, Sensor Value, Kleurnormalisatie, Display; since 2026-11-14). The group Panels stays hidden for everyone: this page without its snapshot panel makes no sense.
+- **Meting Bekijken**: Laden a recording of a patient from the SD card (it starts playing at once), view it, and jump to the snapshots that are kept in it (the bar under the chart). The snapshot panel is hidden here. An **Onderzoeker** also has Sensor Value and Kleurnormalisatie here, and chooses them freely (stored in the cookies as usual). For an Onderzoeker Laden first asks the kind, so a calibration recording can be viewed here too (since 2026-11-14). The Snapshot button is grayed until a recording is loaded ("Laad eerst een recording."). A circle can still be clicked to select it for the recording chart.
+- **Snapshots Bekijken** (switched off since 2026-11-14): Laden a snapshot series from the SD card. The replay starts at once, with the Step/Goto buttons and (from 4 snapshots) a slider. For an **Onderzoeker** the display controls work as on Meting Bekijken (Raw value Display, Sensor Value, Kleurnormalisatie, Display; since 2026-11-14). The group Panels stays hidden for everyone: this page without its snapshot panel makes no sense.
 - In Meting Bekijken and Snapshots Bekijken the page never fetches live data, so the sensors only show what was loaded. All sensors are enabled, and in Meting Bekijken single y-axis is on. Sensor Value is fixed to Norm AutoCal (without calibration data the circles show 0) and Kleurnormalisatie to MaxFixed, except for an Onderzoeker (on both pages). This is enforced again after the meta of a loaded file is applied (`enforceUserMode`). While the two are fixed they are not written to the cookies (`umForced`), so a choice made elsewhere in this browser survives.
 
-**Live data:** while nothing is played or replayed, the page fetches `/api/allmeasurements` every 100 ms (a `setTimeout` loop that accounts for the response time), but only once the role is known and, on Patient Meten and Kalibreren, the calibration files have been loaded from the SD card, and never in Meting Bekijken or Snapshots Bekijken. When a sensor reports `snapshotRequested` (its physical snapshot button), the page takes a snapshot as if **Snapshot** was clicked.
+**Live data:** while nothing is played or replayed, the page fetches `/api/allmeasurements` every 100 ms (a `setTimeout` loop that accounts for the response time), but only once the role is known and, on Patient Meten and Grid Kalibreren, the calibration files have been loaded from the SD card, and never in Meting Bekijken or Snapshots Bekijken. When a sensor reports `snapshotRequested` (its physical snapshot button), the page takes a snapshot as if **Snapshot** was clicked.
 
 ##### Display controls
 
@@ -400,11 +400,11 @@ A SumCap or IndivCap mode from a cookie or an uploaded meta falls back to Raw fo
 
 | Checkbox | Hides | Who has it |
 |---|---|---|
-| **Kalibratie / Meta** | the buttons for the calibration files (Upload / Download / Laden / Opslaan of LoadcellKalibratie and SensorgridKalibratie) and Upload Meta / Download Meta | Admin |
+| **Kalibratie / Meta** | the buttons for the calibration files (Upload / Download / Laden / Opslaan of the two loadcell calibrations and of SensorgridKalibratie) and Upload Meta / Download Meta | Admin |
 | **Recording** | the Record & Play panel (grey) | Admin |
-| **Snapshots** | the snapshot panel (purple) | Admin; Patient Meten, Kalibreren and Meting Bekijken (Gebruiker, Onderzoeker) |
-| **Stoplichten** | the sensor status bar (orange) | Admin; Patient Meten and Kalibreren (Gebruiker, Onderzoeker) |
-| **Sensor View** | the four sensor widgets with the selected sensor and circle panels | Admin; Onderzoeker in Patient Meten and Kalibreren |
+| **Snapshots** | the snapshot panel (purple) | Admin; Patient Meten, Grid Kalibreren and Meting Bekijken (Gebruiker, Onderzoeker) |
+| **Stoplichten** | the sensor status bar (orange) | Admin; Patient Meten and Grid Kalibreren (Gebruiker, Onderzoeker) |
+| **Sensor View** | the four sensor widgets with the selected sensor and circle panels | Admin; Onderzoeker in Patient Meten and Grid Kalibreren |
 
 - A checkbox that a role or page does not have never hides anything there, whatever was remembered: a Gebruiker always sees the sensor widgets in Meting Bekijken.
 - Hiding only hides: a hidden snapshot panel still takes a snapshot on the button of a sensor, and the leave check still counts it.
@@ -429,17 +429,17 @@ Clicking a sensor widget selects it (green border) and opens the **selected sens
 - **Remove Offset** (Admin only, since 2026-11-13): measures the offsets of that sensor array: per circle the raw value without load, as the mean over 1 s (`offCapture` in `gridprepare.js`), in whole raw units. While a recording or snapshots are played there are no live frames, and the frame that is shown is taken. Then the remaining noise is measured for 1 s (`avResidualNoiseSum`; `residual` in `grid.html`). Several sensors can be measured at the same time. Who uses the offsets:
   - **Raw**: an Admin or Onderzoeker, as chosen under **Raw value Display** (see *Sensor Value*).
   - **Norm AutoCal**: every role, see *Offset compensation in Norm AutoCal*. Herkalibreer druksensoren itself does not use the offsets: the zero level is part of the calibration staircase. The button is hidden under Norm AutoCal.
-- **Meting Voorbereiden (Remove grid offsets en meet Loadcell Tarras)** (since 2026-11-13; `gridprepare.js`): a button in a row directly below the controls, on the Grid View of the Admin and on Patient Meten and Kalibreren for every role. It does for every active sensor what Remove Offset and the loadcell **Tare** do for one sensor:
+- **Meting Voorbereiden (Remove grid offsets en meet Loadcell Tarras)** (since 2026-11-13; `gridprepare.js`): a button in a row directly below the controls, on the Grid View of the Admin and on Patient Meten and Grid Kalibreren for every role. It does for every active sensor what Remove Offset and the loadcell **Tare** do for one sensor:
   - **Active** means: the sensor is enabled (Enable Sensor) and sends measurements (the green circle of the status bar, `ssState` in `gridstatus.js`). The tare is taken only when the sensor also sends loadcell measurements (the green square).
   - The measurement takes 1 s (the mean, see Remove Offset); the button shows "Bezig met meten..." meanwhile. Then a dialog **Meting voorbereid** lists per sensor what was measured, and which sensors were skipped. Without an active sensor, or while a recording or snapshots are played (the values on the page are then not live), nothing is measured and the dialog says so (**Meting niet voorbereid**).
-  - **Warning for an implausible offset** (not on the page Kalibreren): when a calibrated circle would show more than 150 g without load if it were not compensated (`PREP_WARN_GRAM`, `prepOffsetCheck`), the dialog adds in red "Let op: bij sensor 3 wijkt de offset van 4 van de 6 gekalibreerde cirkels sterk af van die tijdens de kalibratie (tot ongeveer 240 g). Is het sensorgrid echt onbelast? ...". The preparation still counts. The 150 g is a first guess; there are no drift measurements yet.
-  - **On the page Kalibreren** it then checks that every active sensor also sends loadcell measurements (the green square). If not, the dialog is **Voorbereiding mislukt**: "De loadcell van sensor 3 ontbreekt: hij stuurt geen metingen." and "Daardoor is de voorbereiding van de kalibratiemeting mislukt.", followed by what was measured all the same. A sensor that should not take part must be switched off first (Enable Sensor).
+  - **Warning for an implausible offset** (not on the page Grid Kalibreren): when a calibrated circle would show more than 150 g without load if it were not compensated (`PREP_WARN_GRAM`, `prepOffsetCheck`), the dialog adds in red "Let op: bij sensor 3 wijkt de offset van 4 van de 6 gekalibreerde cirkels sterk af van die tijdens de kalibratie (tot ongeveer 240 g). Is het sensorgrid echt onbelast? ...". The preparation still counts. The 150 g is a first guess; there are no drift measurements yet.
+  - **On the page Grid Kalibreren** it then checks that every active sensor also sends loadcell measurements (the green square). If not, the dialog is **Voorbereiding mislukt**: "De loadcell van sensor 3 ontbreekt: hij stuurt geen metingen." and "Daardoor is de voorbereiding van de kalibratiemeting mislukt.", followed by what was measured all the same. A sensor that should not take part must be switched off first (Enable Sensor).
   - **Record only after a successful preparation** (`prepOk`, `prepSync`):
     - Until the last press has succeeded, the button has a green border and **Record** is grayed. Hovering over the grayed Record button shows after 0.3 s "De meting is nog niet voorbereid. Druk eerst op de knop Meting Voorbereiden." (a `span` around the button carries the text, as for Herkalibreer).
     - After a successful press the border is grey and Record can be pressed.
     - **Stop** of a recording makes Record grayed and the border green again: every recording needs its own preparation. Pause does not.
-    - A press that fails (nothing measured, or on Kalibreren a missing loadcell) also takes a successful preparation back. A recording that is running keeps its Record button until Stop.
-    - This holds on every page with the button (Grid View of the Admin, Patient Meten, Kalibreren). Playing, loading and saving a recording do not depend on it.
+    - A press that fails (nothing measured, or on Grid Kalibreren a missing loadcell) also takes a successful preparation back. A recording that is running keeps its Record button until Stop.
+    - This holds on every page with the button (Grid View of the Admin, Patient Meten, Grid Kalibreren). Playing, loading and saving a recording do not depend on it.
   - Like Remove Offset it switches **Raw value Display** from Origineel to Met offset afgetrokken.
   - The tare is not written to the SD card by this button. It is in the meta of what is saved afterwards; an Onderzoeker's next Herkalibreer saves it to the card.
   - The **?** next to it opens the dialog "Meting voorbereiden": unload the loadcells and the sensor grid, then press the button; that measures the offsets so they can be compensated for.
@@ -489,7 +489,7 @@ An orange bar directly below the snapshot panel, for an Admin and in Patient Met
 
 - **Record** (turns red; grayed until Meting Voorbereiden has succeeded, see *Meting Voorbereiden*): each live frame is added to the recording as `{id, count, values, hasLoadcell, loadcellRaw}` per sensor. A disabled sensor is stored as empty data. A new Record discards the previous recording and its Info.
 - **Pause** (orange): pauses and resumes recording without losing frames.
-- **Stop**: ends the recording and enables Play; Record is grayed again until the next Meting Voorbereiden. Then the dialog for saving follows (see *Saving and loading*): for an Admin the Download dialog ("Recording downloaden"), in Patient Meten (Gebruiker, Onderzoeker) the Opslaan dialog ("Recording opslaan"), on the page Kalibreren no dialog, unless it was already downloaded or saved while paused.
+- **Stop**: ends the recording and enables Play; Record is grayed again until the next Meting Voorbereiden. Then the dialog for saving follows (see *Saving and loading*): for an Admin the Download dialog ("Recording downloaden"), in Patient Meten (Gebruiker, Onderzoeker) the Opslaan dialog ("Recording opslaan"), on the page Grid Kalibreren no dialog, unless it was already downloaded or saved while paused.
 - **Play** (turns green) replays the frames at the 100 ms rate and loops. Press it again to return to live data. **Pause** next to it pauses the playback. On Play, if no sensor is selected, the first enabled sensor with data is selected, and then circle 0, so the recording chart appears at once. While playing, a slider shows and sets the position.
 - **Arrow keys** (since 2026-11-14, `recKeyDown` in `gridrecchart.js`): while a recording plays or is paused, arrow left / right goes one frame back or on, with Shift ten frames (1 s). A playing recording is paused first, as with a click in the chart. Not while a dialog is open or the focus is in an input field or on a radio button; a click in the chart takes the focus away from those. The slider itself takes part.
 - **Download** / **Upload** (pc) and **Opslaan** / **Laden** (SD card): see *Saving and loading*. Download and Opslaan are enabled when there are frames and recording is paused or stopped. A loaded recording starts playing at once.
@@ -521,8 +521,8 @@ This calibrates every pressure circle against the loadcell, from a **calibration
 - **Result panel** (teal): the version and date, per module the number of circles ok / overgeslagen / niet belast, a **Details** table with the reason or the knots per circle, and **Sluiten**.
 - **Round numbers (version bytes):** each circle has a byte 0..255: the number of the round in which it was last calibrated (0 = never); the global round number is the highest. At 255 all bytes are reduced by 128 first. kalibratie_check shows how many rounds a circle missed. **The SD card decides the numbers** (since 2026-11-13): they are assigned when the sensor grid calibration is saved on the card, see *Calibration files*. What the browser shows right after a Herkalibreer is provisional until then.
 - **After a run that changed the calibration** (`calAfterRecalib`):
-  - **Onderzoeker** (page Kalibreren): the loadcell calibration and the sensor grid calibration go to the SD card at once, without a question. Only the sensors in which this run updated a circle are taken from the browser; the other sensors stay on the card as they are. A dialog "Kalibratie opgeslagen" lists what was saved, with the round ("ronde 3: 3 cirkels bijgewerkt"); "Kalibratie niet opgeslagen" gives the reason per file, and says that the new calibration then only applies in this browser.
-  - **Admin**: nothing is saved automatically. A dialog "Herinnering" says so ("Voor de admin-rol wordt na herkalibratie niet automatisch Opslaan SensorgridKalibratie en Opslaan LoadCellKalibratie uitgevoerd."); a click on it closes it.
+  - **Onderzoeker** (page Grid Kalibreren): the loadcell calibration for the grid calibration and the sensor grid calibration go to the SD card at once, without a question. Only the sensors in which this run updated a circle are taken from the browser; the other sensors stay on the card as they are. A dialog "Kalibratie opgeslagen" lists what was saved, with the round ("ronde 3: 3 cirkels bijgewerkt"); "Kalibratie niet opgeslagen" gives the reason per file, and says that the new calibration then only applies in this browser.
+  - **Admin**: nothing is saved automatically. A dialog "Herinnering" says so ("Voor de admin-rol wordt na herkalibratie niet automatisch Opslaan SensorgridKalibratie en Opslaan Loadcelcal_voor_gridcal uitgevoerd."); a click on it closes it.
 - **Use:** the knots are what Norm AutoCal shows, and they travel with every meta, recording and snapshot file.
 
 ##### Snapshot panel
@@ -538,11 +538,32 @@ The loadcell is stored as `loadcellRaw`, the raw value that belongs to the filte
 
 **Note per snapshot** (since 2026-11-13). The last row of the panel is a text field (at most 200 characters) for an optional note that belongs to one snapshot:
 - Without snapshots the field is grayed ("Maak eerst een snapshot").
-- While snapshots are taken (Patient Meten, Kalibreren, Meting Bekijken, Grid View) it belongs to the **last** snapshot ("Notitie bij laatste snapshot:"). A new snapshot empties the field; the earlier note stays with its snapshot.
+- While snapshots are taken (Patient Meten, Grid Kalibreren, Meting Bekijken, Grid View) it belongs to the **last** snapshot ("Notitie bij laatste snapshot:"). A new snapshot empties the field; the earlier note stays with its snapshot.
 - During a Snapshot Replay (Admin) it belongs to the **shown** snapshot ("Notitie bij deze snapshot:") and can be edited there.
 - In Snapshots Bekijken it shows the note of the shown snapshot, read-only.
 - The note is the field `note` of the frame in the file (absent when empty), so Opslaan and Download carry it and Laden and Upload bring it back. Older files simply have none.
 - Changing a note makes the series unsaved again, like a new snapshot. A series that was loaded from the SD card cannot be saved there again after a change (no overwriting); Download still works.
+
+**Recording-snapshots** (`gridrecplay.js`, since 2026-11-14). A snapshot taken while a recording runs (state `recording` or `paused`) is also kept in the recording. Only the index of the measurement and the note are kept, because the values are in the recording already.
+- **In the page:** `recSnaps`, a list of `{index, snap}` in the order of the recording: `index` is the index in `recFrames`, `snap` the snapshot frame in `snapFrames` (its `note` can still change). After loading a file the entries are `{index, note}`.
+- **Which index:** for the button Snapshot the last recorded frame; for the button on a sensor the frame that carries the request, which is added to the recording right after (`snapTake(true)` from `applyFrame`).
+- **In the file:** `recordingSnapshots: [{index, note}]` in the meta, so at the end of the JSON; `note` is left out when empty, the list when there are none. Loading (`recSnapsFromMeta`) drops entries that cannot belong to the recording and sorts by index. Files from before this simply have none.
+- **Record** and loading a recording start a new list. **Clear Snapshots** removes the ones taken during this recording, not those of a loaded file.
+- **The bar** (`#recSnapRow`, purple, under the chart): there whenever a recording is played (Meting Bekijken, Play on Grid Kalibreren, Grid View), also without snapshots ("Deze recording heeft geen snapshots."). It is not hidden by the Panels checkbox Snapshots. **Step Back**, **Step Forward**, **Goto First** and **Goto Last** (`recSnapGoto`) pause the recording and jump to the measurement of that snapshot (`playIdx = index + 1`); Step Back and Step Forward count from the shown measurement. While the shown measurement is that of a snapshot, the bar shows "Snapshot 2 van 3" and its note.
+- **The chart:** a red tick on the x axis for each of them, in the overview and in the zoomed part; the one of the shown measurement is longer (`recChartLayout.snapTicks`).
+- **Also:** the text next to the buttons counts them while recording ("Recording: 120 frames · 2 snapshots"), the save and download dialog of a recording says they are kept in it, and Info shows the count.
+- **The series of snapshots itself is as before, for an Admin:** it is saved and loaded on its own, and a snapshot taken while a recording is played belongs to that series only.
+- **Unsaved or not** (`snapUnsaved`, `snapsInSavedRec`): when every snapshot on the page is a recording-snapshot of the current recording, and that recording was saved or downloaded with exactly these snapshots and notes (`MI_REC.snapSig`), the page does not ask about unsaved snapshots. A note changed after saving makes them unsaved again. This matters for an Admin only; see below for the other roles.
+
+**Snapshots for a Gebruiker and an Onderzoeker** (since 2026-11-14). The user decided that saving and viewing snapshots on their own is not interesting for these two roles for now: their snapshots exist only as part of a recording.
+- **No page Snapshots Bekijken.** Its entry in `USER_MODES` (`account.js`) has `off: true`, so `accModes` leaves it out: not in the navigation bar, not on Home, and the address `?mode=snapshots` or a remembered last choice ends on Home. The code of the page is still there; taking `off` away brings it back.
+- **No Opslaan in the snapshot panel** (classes `hide-meten hide-bekijken hide-snapshots`).
+- **Patient Meten and Grid Kalibreren: usable from Record to Stop only** (`snapLocked`, `gridsnapshot.js`: `userMode === 'meten'` and the state is not `recording` or `paused`). Outside that Snapshot, Clear Snapshots and the note field are grayed, `snapTake` does nothing (also for the button on a sensor) and a note cannot be changed. That includes playing the recording just made on Grid Kalibreren.
+- **The reason on a hover.** A grayed control gets no mouse events itself, so each of the three is inside a span `.snap-wrap`, which carries the reason as `data-tip` with a wait of 0.3 s (`snapLockSync`), the way Record does it: "Snapshots maakt u tijdens een opname: van Record tot Stop. Ze worden met de opname bewaard."
+- **Record starts without the snapshots of the recording before** (`snapNewRecording`). After Stop the count stays on the page until the next Record.
+- **Meting Bekijken:** the snapshot panel and the Panels group are hidden; the bar of the recording-snapshots is where these roles see their snapshots.
+- **Leaving the page:** `snapUnsaved()` is false for them, so only the recording counts.
+- **An Admin keeps everything** in the Grid View: snapshots outside a recording, Opslaan and Laden, Download and Upload, Snapshot Replay.
 
 ##### Saving and loading: dialogs and files
 
@@ -552,7 +573,8 @@ The loadcell is stored as `loadcellRaw`, the raw value that belongs to the filte
 - `sensors`: per sensor the enabled flag, offsets, SumCap / IndivCap data, auto-calibration knots, versions and log with `calibratedAt`, and the loadcell tare, scale and known weight with `lcCalibratedAt`;
 - `fileType`: `'recording'` or `'snapshots'`;
 - `measurement`: `{type: 'patient' | 'calibration' | 'other', patientId, note}`;
-- for a calibration recording, `recording: {kind: 'calibration', calibratedAt, tool, version}`.
+- for a calibration recording, `recording: {kind: 'calibration', calibratedAt, tool, version}`;
+- for a recording with snapshots taken while it was recorded, `recordingSnapshots: [{index, note}]` (see *Recording-snapshots*).
 
 A snapshot frame can also carry `note`, the note of that snapshot (see *Snapshot panel*).
 
@@ -572,7 +594,7 @@ Loading a file applies its meta to the page, including the calibration (see *Pag
 - On the SD card every file has `_org`.
 
 **The kind question.** Download, Opslaan and the dialog after Stop first ask what it is:
-- Recording, for an Admin only: "Wat voor recording is dit?" with **Het is een patient meting**, **Het is een kalibratiemeting** (met de 3D printer) and **Afbreken**. For a Gebruiker or Onderzoeker a recording is always a patient measurement, so this question is skipped and the dialog for a patient measurement opens at once (since 2026-11-12). On the page Kalibreren (Onderzoeker) it is always a calibration recording, and that dialog opens at once.
+- Recording, for an Admin only: "Wat voor recording is dit?" with **Het is een patient meting**, **Het is een kalibratiemeting** (met de 3D printer) and **Afbreken**. For a Gebruiker or Onderzoeker a recording is always a patient measurement, so this question is skipped and the dialog for a patient measurement opens at once (since 2026-11-12). On the page Grid Kalibreren (Onderzoeker) it is always a calibration recording, and that dialog opens at once.
 - Snapshots: "Is dit een patient-meting?" with **Ja**, **Nee** and **Afbreken**, for an Admin and an Onderzoeker. For a Gebruiker the question is skipped and the dialog for a patient measurement opens at once (since 2026-11-14): what a Gebruiker saves always belongs to a patient, and snapshots without a patient-ID (`snapshots_andere`) could not be loaded by a Gebruiker anyway. To try something out, a Gebruiker uses a test patient (`zzz-`).
 
 Then the dialog "Recording downloaden" / "Recording opslaan" (or "Snapshots ...") follows. For a patient it has the paste field **Naam plus patientID**; it always has an optional multi-line note. **Downloaden** / **Opslaan** stays disabled until a valid name + patient-ID has been pasted, and hovering explains why. Escape closes any dialog, like Afbreken. The kind, patient-ID and note go into the file's meta (`measurement`); Download Meta leaves them out and Upload Meta ignores them.
@@ -609,8 +631,10 @@ The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`)
 ```
 /sdcard
 ├── current_state/              the current calibration (written by an Admin or Onderzoeker)
-│   ├── loadCellKalibratie.json
-│   ├── loadCellKalibratie.json.bak        the previous version
+│   ├── loadcellen_voor_gridKalibratie.json      the loadcells used to calibrate the sensor grids
+│   ├── loadcellen_voor_gridKalibratie.json.bak  the previous version
+│   ├── loadcellen_voor_patientMeting.json       the loadcells of a patient measurement
+│   ├── loadCellKalibratie.json                  the single loadcell file from before 2026-11-15 (still read, never written)
 │   ├── sensorgridKalibratie.json
 │   └── sensorgridKalibratie.json.bak
 ├── kalibraties/
@@ -651,7 +675,7 @@ The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`)
 | `GET /api/sd/file?path=<folder>/<name>` | the file |
 | `POST /api/sd/save?path=<folder>/<name>` | multipart upload; `{"ok":true}` or `{"ok":false,"error"}` with 400/401/409/500/503 |
 
-A Gebruiker can only list and read `patientmetingen`. `current_state` can be read by every role (Patient Meten and Kalibreren load it when they open) and written by an Admin or an Onderzoeker (Herkalibreer saves the calibration); a save there replaces the file and keeps the previous version as `<name>.bak`, which is also what a read falls back to if the file itself is missing. An Onderzoeker is allowed more by the server (as before), but the page only offers patient measurements. Download and Upload to and from the pc never touch the server; in a user mode they are only hidden.
+A Gebruiker can only list and read `patientmetingen`. `current_state` can be read by every role (Patient Meten and Grid Kalibreren load it when they open) and written by an Admin or an Onderzoeker (Herkalibreer saves the calibration); a save there replaces the file and keeps the previous version as `<name>.bak`, which is also what a read falls back to if the file itself is missing. An Onderzoeker is allowed more by the server (as before), but the page only offers patient measurements. Download and Upload to and from the pc never touch the server; in a user mode they are only hidden.
 
 **Hardware and configuration:**
 - The SPI driver is `SdCard` from `apps/hello_simcard/src/crt_SdCard.h`, with the wiring tested there: CS GPIO10, MOSI GPIO11, SCLK GPIO12, MISO GPIO13 (SPI2 IO_MUX pins), module fed from 5V, 20 MHz (see `hello_simcard.md`). A later switch to an SDMMC breakout (e.g. Adafruit 4682) only changes how `SdCard` mounts; `SdStore` works with ordinary file paths under `/sdcard`.
@@ -669,7 +693,7 @@ The settings and calibrations of the Grid View live **in the browser**, per pc a
 |---|---|
 | Sensor Value, Kleurnormalisatie and both maxima, Display, Stats/Value Filter, Enable Sensor, SumCap data (`maxSumCaptured`, `avResidualNoiseSum`, Calibrate Sum Grams), loadcell tare/scale/known weight, chart zoom, single y-axis and y-clip | cookies `gv*` and `lc*` (365 days) |
 | Manual circle calibration (IndivCaps) and the auto-calibration (knots, version bytes and log per sensor; calibration date and global version) | localStorage `gvIndivCaps<id>`, `gvPwl<id>`, `gvCalVer<id>`, `gvCalLog<id>`, `gvCalibDate`, `gvCalibVersion` |
-| Calibration timestamps: last Tare or Calibrate per loadcell, last recalibration per sensor array | cookie `lcCalAt<id>`, localStorage `gvCalAt<id>` |
+| Calibration timestamps: last Calibrate per loadcell, last recalibration per sensor array | cookie `lcCalAt<id>`, localStorage `gvCalAt<id>` |
 | Last user mode (Gebruiker, Onderzoeker) | localStorage `sgUserMode` |
 | Panels checkboxes | localStorage `gvPanelpnCal`, `gvPanelpnRec`, `gvPanelpnSnap`, `gvPanelpnSs`, `gvPanelpnSv` |
 | Offsets of Remove Offset / Meting Voorbereiden | page memory only (and in the meta of saved recordings and in saved snapshots) |
@@ -679,25 +703,34 @@ The settings and calibrations of the Grid View live **in the browser**, per pc a
 - The calibration can also be kept centrally on the SD card, as separate files: see *Calibration files* below.
 - **Timestamps:** a meta, recording or snapshot file carries `lcCalibratedAt` and `calibratedAt` per sensor. Loading a file takes them over together with the calibration values; a file from before 2026-11-12 has none, and the time then becomes unknown.
 
-**Calibration files (Admin).** Left of Upload Meta / Download Meta an Admin has eight buttons (`gridcalfiles.js`), in four groups of two: per kind first the pc, then the SD card.
+**Calibration files (Admin).** Left of Upload Meta / Download Meta an Admin has twelve buttons (`gridcalfiles.js`), in six groups of two: per kind first the pc, then the SD card. The two loadcell calibrations are on the first row, the sensor grid calibration below them.
 
 | | pc | SD card (`current_state/`) |
 |---|---|---|
-| Loadcell calibration | **Upload LoadcellKalibratie**, **Download LoadcellKalibratie** (`loadCellKalibratie_<datetime>.json`) | **Laden LoadcellKalibratie**, **Opslaan LoadcellKalibratie** (`loadCellKalibratie.json`) |
+| Loadcell calibration for the grid calibration | **Upload Loadcelcal_voor_gridcal**, **Download Loadcelcal_voor_gridcal** (`loadcellen_voor_gridKalibratie_<datetime>.json`) | **Laden Loadcelcal_voor_gridcal**, **Opslaan Loadcelcal_voor_gridcal** (`loadcellen_voor_gridKalibratie.json`) |
+| Loadcell calibration for the patient measurement | **Upload Loadcelcal_voor_patientmeting**, **Download Loadcelcal_voor_patientmeting** (`loadcellen_voor_patientMeting_<datetime>.json`) | **Laden Loadcelcal_voor_patientmeting**, **Opslaan Loadcelcal_voor_patientmeting** (`loadcellen_voor_patientMeting.json`) |
 | Sensor grid calibration | **Upload SensorgridKalibratie**, **Download SensorgridKalibratie** (`sensorgridKalibratie_<datetime>.json`) | **Laden SensorgridKalibratie**, **Opslaan SensorgridKalibratie** (`sensorgridKalibratie.json`) |
 
-- **Loadcell file** (`fileType: 'loadcellKalibratie'`): per sensor `lcTareOffset`, `lcScale`, `lcKnown` (the known weight) and `lcCalibratedAt`, the time of the last Tare or Calibrate of that loadcell.
+- **Two loadcell calibrations (since 2026-11-15).** A sensor grid can have two different loadcells: the one of the 3D printer that calibrates the grid, and the one that is used when a patient is measured. So there are two files, `fileType: 'loadcellKalibratieGrid'` and `'loadcellKalibratiePatient'`, with the same contents: per sensor `lcTareOffset`, `lcScale`, `lcKnown` (the known weight) and `lcCalibratedAt`, the time of the last **Calibrate** of that loadcell (Tare does not set it: Meting Voorbereiden measures the tare for every recording, the scale is what ages).
+  - The page holds one loadcell calibration at a time (`sensors[id].lc...`): the one of its page. Grid Kalibreren uses the grid one, Patient Meten the patient one (`calPageLcKind`). An Admin loads and saves either of them with the buttons.
+  - **The file from before the split**, `loadCellKalibratie.json` (`fileType: 'loadcellKalibratie'`): while one of the two new files is not on the card yet, that old file is read in its place (`calFetchText`), and it is accepted by both kinds on an upload. It is never written again: the first save of a kind creates the new file, with the other sensors taken over from the old one.
+  - A file of the other loadcell kind is refused, with the buttons to use.
 - **Sensor grid file** (`fileType: 'sensorgridKalibratie'`): `global.calibDate` and `global.calibVersion`, and per sensor array `calibratedAt` (the last recalibration that updated a circle of that array), the auto-calibration (`pwl`, `calVer`, `calLog`) and the manual calibration (`indivCaps`, `calGrams`, `maxSumCaptured`, `avResidualNoiseSum`).
 - Both also carry `version: 1` and `savedAt`. Times are ISO (UTC); `null` means unknown. The field names are those of the meta, and a file is applied with `applyMetaState`, restricted to the fields of its own kind: a loadcell file cannot change the sensor grid calibration or any setting, and the other way round.
 - **Upload / Laden** apply the file to this browser at once, and then show a dialog with per sensor what now applies and its timestamp. A file of the wrong kind is refused, with a hint (the other buttons, or Upload Meta). Laden without a file on the card says so.
 - **Opslaan** first shows what will be written (per sensor, with the timestamps) and asks **Ja, opslaan** / **Afbreken**, because it replaces the file on the card. The previous version stays there as `<name>.bak`.
 
-**Automatic loading (since 2026-11-13).** When the page **Patient Meten** or **Kalibreren** opens, for every role, it first loads both files from the SD card (`calAutoLoad` in `gridcalfiles.js`): the sensor grid calibration, then the loadcell calibration. This is what the two Laden buttons of the Admin do, but without a dialog when it works.
+**Automatic loading (since 2026-11-13).** When the page **Patient Meten** or **Grid Kalibreren** opens, for every role, it first loads two files from the SD card (`calAutoLoad` in `gridcalfiles.js`): the sensor grid calibration, then the loadcell calibration of that page. This is what the two Laden buttons of the Admin do, but without a dialog when it works.
 - The page starts from the cookies and localStorage of the browser as before; the files from the card then replace the calibration (and store it in this browser). Live measurements are only fetched once this is done (`pageReady`), so nothing is shown or recorded with the old calibration.
-- **Kalibratie Details:** at the right of the row with Meting Voorbereiden, directly below the controls, is a small button **Kalibratie Details** (`calAutoInfo`). On the Grid View of the Admin, where nothing is loaded automatically, its dialog "Kalibratie in deze browser" shows the calibration that applies in the browser at that moment. On Patient Meten and Kalibreren its dialog shows what was loaded when the page opened: per file when it was put on the card, and per sensor what came from it (the number of calibrated circles with the time of the last recalibration; the tare and scale with the time of the last Tare or Calibrate). A file that could not be loaded is listed there with the reason.
-- What cannot be loaded is reported in a dialog "Kalibratie niet geladen", per file with the reason (no file on the card, no card, wrong kind of file, no connection; a request without an answer is given up after 15 s). For that kind the calibration of this browser stays in use.
+- **Kalibratie Details:** at the right of the row with Meting Voorbereiden, directly below the controls, is a small button **Kalibratie Details** (`calAutoInfo`). On the Grid View of the Admin, where nothing is loaded automatically, its dialog "Kalibratie in deze browser" shows the calibration that applies in the browser at that moment. On Patient Meten and Grid Kalibreren its dialog shows what was loaded when the page opened: per file when it was put on the card, and per sensor what came from it (the number of calibrated circles with the time of the last recalibration; the tare and scale with the time of the last Calibrate, or "loadcell niet gekalibreerd"). A file that could not be loaded is listed there with the reason; a loadcell file that is not on the card yet is named as such.
+- What cannot be loaded is reported in a dialog "Kalibratie niet geladen", per file with the reason (no file on the card, no card, wrong kind of file, no connection; a request without an answer is given up after 15 s). For the sensor grid calibration the calibration of this browser then stays in use.
+- **For the loadcells the card decides** (since 2026-11-15): before the file is applied every loadcell is set to not calibrated (`calLcReset`), so a sensor that is not in the file, a file that is not there, and a file that cannot be read all leave the loadcell not calibrated. What the browser still held may belong to the other page. A loadcell file that is not on the card (and no old file either) is no error: nothing has been calibrated yet.
 - The Grid View of the Admin, Meting Bekijken and Snapshots Bekijken do not load them: an Admin uses the buttons, and the viewing pages take the calibration from the file that is viewed.
-- **Consequence:** on these two pages the card is the source of the calibration. Herkalibreer druksensoren by an Onderzoeker writes both files to the card (see *Herkalibreer*). A Tare or Calibrate alone changes the calibration in the browser only: it is in the meta of what is saved afterwards, but it reaches the card only with the next Herkalibreer, and otherwise is replaced again the next time one of these pages opens.
+- **Consequence:** on these two pages the card is the source of the calibration. Herkalibreer druksensoren by an Onderzoeker writes the sensor grid file and the loadcell file for the grid calibration to the card (see *Herkalibreer*). **Calibrate** of a loadcell by an Onderzoeker writes the loadcell file of the page at once (`calAfterLcCalibrate`): only that sensor is taken from the browser, the others stay as they are on the card; a short message under the button says it is saved, a dialog says so when it failed. A Tare alone stays in the browser. An Admin saves with the buttons.
+- **Meting Voorbereiden checks the loadcells** (`prepRun`, since 2026-11-15), on every page with the button, for each active sensor that sends loadcell measurements:
+  - **Not calibrated** (`lcIsCalibrated`: no time of a Calibrate and still the initial scale 1): the preparation fails with "De loadcell is nog niet gekalibreerd. Klik op het vraagteken naast de Kalibreer knop van de loadcell voor informatie hoe je dat kunt doen." and the sensors it is about. A Gebruiker, who has no loadcell panel, reads "... Vraag een Onderzoeker om de loadcell te kalibreren." instead of the second sentence. Nothing is measured and Record stays gray.
+  - **Calibrated more than a day ago** (`lcCalOld`; also a calibration without a time, from an older file): first a dialog "Loadcell kalibratie": "De laatste loadcell kalibratie is van <date-time>." (a list per sensor when the times differ), "Is dat acceptabel?", **Ja, ga verder** (the preparation goes on) and **Nee, ik wil eerst een nieuwe kalibratie maken** (nothing is measured).
+  - The **?** of the loadcell panel is next to Calibrate (it was next to Tare).
 
 **Round numbers are assigned on the card (since 2026-11-13).** Every save of the sensor grid calibration (Opslaan SensorgridKalibratie, or the automatic save of an Onderzoeker) first reads the file that is on the card and compares per circle (`calNumberRounds` in `gridcalfiles.js`):
 - a circle whose knots differ from those on the card gets the next round number (highest number on the card + 1);
@@ -712,9 +745,10 @@ The settings and calibrations of the Grid View live **in the browser**, per pc a
 - A link in the navigation bar (or the user menu) asks first, with **Ja** / **Nee, afbreken**, when there is data that has been neither downloaded nor saved on the SD card (saved with Opslaan, or loaded from the card):
   - For an Admin and in Patient Meten: "U heeft uw laatste recording / snapshots / recording en snapshots nog niet opgeslagen. Weet u zeker dat u de pagina wilt verlaten?".
   - In Meting Bekijken, only for snapshots: "U heeft nog niet-opgeslagen snapshots. ...".
-  - On the page Kalibreren the dialog is "Pagina verlaten" with one line for each thing that is not done yet, then "Weet u het zeker?" and **Ja** / **Nee, blijf op deze pagina**. The lines: "Met deze recording is nog niet geherkalibreerd.", "Deze recording is nog niet opgeslagen." and "De snapshots zijn nog niet opgeslagen.".
+  - On the page Grid Kalibreren the dialog is "Pagina verlaten" with one line for each thing that is not done yet, then "Weet u het zeker?" and **Ja** / **Nee, blijf op deze pagina**. The lines: "Met deze recording is nog niet geherkalibreerd.", "Deze recording is nog niet opgeslagen." and "De snapshots zijn nog niet opgeslagen.".
+- Snapshots that are all kept in a saved recording do not count as unsaved (see *Recording-snapshots*).
 - Refreshing or closing the tab then gives the browser's own question.
-- **A new recording on the page Kalibreren.** Record while something is not done yet with the current recording first asks "Nieuwe recording": "Een nieuwe recording vervangt de huidige.", the same two recording lines, "Weet u het zeker?", **Ja** / **Nee, afbreken**. On the other pages Record starts at once, as before.
+- **A new recording on the page Grid Kalibreren.** Record while something is not done yet with the current recording first asks "Nieuwe recording": "Een nieuwe recording vervangt de huidige.", the same two recording lines, "Weet u het zeker?", **Ja** / **Nee, afbreken**. On the other pages Record starts at once, as before.
 - "Nog niet geherkalibreerd" only counts when it is possible: a calibration staircase was found in the recording (Herkalibreer is enabled) and Herkalibreer has not been run on it. A recalibration changes what a saved file would contain, so after it the recording counts as not saved again.
 - The code is in `gridusermode.js`: `kalRecLines`, `leaveLines`, `leaveAsk`, `recordAsk`.
 

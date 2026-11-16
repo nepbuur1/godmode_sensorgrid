@@ -18,9 +18,14 @@ namespace crt
 	//   kalibraties/            recording_kalibratie_<stamp>_org.json
 	//   patientmetingen/<id>/   recording_<id>_<stamp>_org.json, snapshots_<id>_<stamp>_org.json
 	//   snapshots_andere/       snapshots_andere_<stamp>_org.json (snapshots that are no patient measurement)
-	//   current_state/          loadCellKalibratie.json, sensorgridKalibratie.json: the current calibration,
-	//                           Admin only. These two are replaced on every save; the previous version
-	//                           stays next to it as <name>.bak.
+	//   current_state/          the current calibration: sensorgridKalibratie.json, and the calibration
+	//                           of the loadcells in two files: loadcellen_voor_gridKalibratie.json (the
+	//                           loadcells used to calibrate the sensor grids, page Grid Kalibreren) and
+	//                           loadcellen_voor_patientMeting.json (the loadcells used when a patient is
+	//                           measured, page Patient Meten). loadCellKalibratie.json is the single file
+	//                           from before 2026-11-15; the website reads it while one of the two new
+	//                           files is not there yet. These files are replaced on every save; the
+	//                           previous version stays next to it as <name>.bak.
 	// <id> may start with the test prefix "zzz-" ("-", so "_" only ever separates the name fields).
 	// <stamp> is YYYY-MM-DDTHH-MM-SS. A recording or snapshot file is written once and never replaced:
 	// a name that already exists is refused, so all of them on the card are originals (_org).
@@ -110,7 +115,9 @@ namespace crt
 		// The files of current_state: fixed names.
 		static bool isCurrentStateName(const String& name)
 		{
-			return name == "loadCellKalibratie.json" || name == "sensorgridKalibratie.json";
+			return name == "sensorgridKalibratie.json" ||
+				name == "loadcellen_voor_gridKalibratie.json" || name == "loadcellen_voor_patientMeting.json" ||
+				name == "loadCellKalibratie.json";   // the single loadcell file from before 2026-11-15
 		}
 
 		// A name that may be written into the folder: <word>_<part>_<stamp>_org.json, where

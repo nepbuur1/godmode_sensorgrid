@@ -2,9 +2,8 @@
 
 Deze handleiding is voor iedereen die met een account van de rol **Gebruiker** werkt. Met die rol kunt u:
 
-- een patiënt meten, de meting opslaan en tijdens het meten snapshots (momentopnamen) maken;
-- een eerdere meting terugkijken en er snapshots van maken;
-- opgeslagen snapshots terugkijken.
+- een patiënt meten en de meting opslaan, en tijdens de opname snapshots maken: momenten die u markeert, met een notitie erbij;
+- een eerdere meting terugkijken en naar die snapshots springen.
 
 Kalibreren en het beheren van accounts horen bij de rol Onderzoeker. Die rol heeft een eigen handleiding (UserManual_onderzoeker); wat hier staat, is daar een deel van.
 
@@ -21,12 +20,10 @@ De schermafbeeldingen zijn gemaakt met nagebootste meetwaarden en met de bestand
 - [Deel 1: scenario's](#deel1)
   - [Scenario 1: een patiënt meten](#scenario-meten)
   - [Scenario 2: een meting terugkijken](#scenario-bekijken)
-  - [Scenario 3: snapshots terugkijken](#scenario-snapshots)
-  - [Scenario 4: de eerste keer inloggen](#scenario-inloggen)
+  - [Scenario 3: de eerste keer inloggen](#scenario-inloggen)
 - [Deel 2: de pagina's één voor één](#deel2)
   - [Patient Meten](#pagina-meten)
   - [Meting Bekijken](#pagina-bekijken)
-  - [Snapshots Bekijken](#pagina-snapshots)
   - [Inloggen, Home en de navigatiebalk](#pagina-home)
   - [Mijn account](#pagina-account)
 - [Appendix A: de secties en panelen van de meetpagina's](#appendix-a)
@@ -59,23 +56,22 @@ Zo komt u op de website:
 
 Na het inloggen komt u op **Home**. Bovenaan elke pagina staat de navigatiebalk:
 
-- links de pagina's: **Home**, **Patient Meten**, **Meting Bekijken** en **Snapshots Bekijken**, en als laatste **Quickstart Guide** (het gewone verloop in het kort) en **User Manual** (deze handleiding). Die twee openen in een nieuw tabblad, zodat de pagina waarop u werkt open blijft;
+- links de pagina's: **Home**, **Patient Meten** en **Meting Bekijken**, en als laatste **Quickstart Guide** (het gewone verloop in het kort) en **User Manual** (deze handleiding). Die twee openen in een nieuw tabblad, zodat de pagina waarop u werkt open blijft;
 - rechts uw gebruikersnaam. Een klik daarop opent een menu met **Mijn Account** en **Uitloggen**.
 
 | Pagina | Waarvoor |
 |---|---|
-| Patient Meten | Een meting opnemen en opslaan, en tijdens het meten snapshots maken. |
-| Meting Bekijken | Een opgeslagen meting van een patiënt laden en afspelen, en er snapshots van maken. |
-| Snapshots Bekijken | Een opgeslagen serie snapshots van een patiënt laden en erdoor bladeren. |
+| Patient Meten | Een meting opnemen en opslaan, en tijdens de opname snapshots maken. |
+| Meting Bekijken | Een opgeslagen meting van een patiënt laden en afspelen, en naar de snapshots van die meting springen. |
 
-De drie meetpagina's zijn uit dezelfde onderdelen opgebouwd. Deze handleiding noemt die onderdelen **secties**, van boven naar beneden: de Weergave Sectie, de Voorbereiding Sectie, de Opname Sectie, de Snapshot Sectie, de Stoplicht Sectie en de Sensoren Sectie. Niet elke pagina heeft ze alle zes. [Appendix A](#appendix-a) legt ze één voor één uit.
+De twee meetpagina's zijn uit dezelfde onderdelen opgebouwd. Deze handleiding noemt die onderdelen **secties**, van boven naar beneden: de Weergave Sectie, de Voorbereiding Sectie, de Opname Sectie, de Snapshot Sectie, de Stoplicht Sectie en de Sensoren Sectie. Niet elke pagina heeft ze alle zes. [Appendix A](#appendix-a) legt ze één voor één uit.
 
 Vier dingen gelden op alle pagina's:
 
 - **Alles wordt op het meetsysteem opgeslagen**, op de SD-kaart daarin. U hoeft geen bestanden op uw laptop te bewaren.
 - **Wat u opslaat, hoort altijd bij een patiënt.** Wilt u oefenen of iets uitproberen, gebruik dan een testpatiënt; zie [Appendix B](#testpatienten).
 - **Een knop die grijs is, kunt u op dat moment niet gebruiken.** Houd de muis er even boven; bij de meeste grijze knoppen verschijnt dan waarom.
-- **De pagina vraagt het na voordat u iets kwijtraakt.** Verlaat u een pagina met een meting of snapshots die nog niet zijn opgeslagen, dan volgt eerst de vraag of u dat zeker weet.
+- **De pagina vraagt het na voordat u iets kwijtraakt.** Verlaat u een pagina met een meting die nog niet is opgeslagen, dan volgt eerst de vraag of u dat zeker weet.
 
 <a id="deel1"></a>
 ## Deel 1: scenario's
@@ -91,7 +87,7 @@ Vier dingen gelden op alle pagina's:
 
 2. **Controleer de [stoplichten](#stoplicht-sectie).** Onder elke sensor staan een cirkel (het sensorgrid) en een vierkant (de loadcell van dat sensorgrid). Alles wat u gebruikt, hoort groen te zijn. Wordt een loadcell niet gebruikt, dan is een rood vierkant in orde.
 
-3. **Klik op [Meting Voorbereiden](#voorbereiding-sectie) terwijl er nog geen krachten zijn.** Doe dit dus vóór het aandraaien van de pelottes of het aantrekken van de brace. De pagina meet het nulpunt van de sensoren, zodat ze dat van de meting kan aftrekken.
+3. **Klik op [Meting Voorbereiden](#voorbereiding-sectie) terwijl er nog geen krachten zijn.** Doe dit dus vóór het aandraaien van de pelottes of het aantrekken van de brace. De pagina meet het nulpunt van de sensoren, zodat ze dat van de meting kan aftrekken. Gebruikt u een loadcell, dan kan de pagina eerst iets over de kalibratie daarvan melden; zie [Meting Voorbereiden](#voorbereiding-sectie).
 
    ![De melding na Meting Voorbereiden](img/meting_voorbereid.png)
 
@@ -103,7 +99,7 @@ Vier dingen gelden op alle pagina's:
 
    ![Een lopende opname](img/opname_loopt.png)
 
-5. **Maak op de momenten die ertoe doen een snapshot**, en typ er een notitie bij. Dat kan zo vaak als u wilt. Zie de [Snapshot Sectie](#snapshot-sectie).
+5. **Maak op de momenten die ertoe doen een snapshot**, en typ er een notitie bij. Dat kan zo vaak als u wilt, zolang de opname loopt of in pauze staat; daarvoor en daarna is de knop grijs. Een snapshot wordt met de meting bewaard: bij het terugkijken ziet u waar hij is gemaakt, met de notitie. Zie de [Snapshot Sectie](#snapshot-sectie).
 
    ![Een snapshot met een notitie](img/snapshot_met_notitie.png)
 
@@ -113,7 +109,7 @@ Vier dingen gelden op alle pagina's:
 
    ![In Excel de naam en het patient-ID van één rij selecteren](img/excel_selectie.png)
 
-8. **Plak in het venster.** Klik in het veld **Naam plus patientID** en druk op Ctrl+V. Controleer onder het veld of **Naam** en **PatientID** van de bedoelde patiënt zijn. Typ zo nodig een aantekening en klik op **Opslaan**.
+8. **Plak in het venster.** Klik in het veld **Naam plus patientID** en druk op Ctrl+V. Controleer onder het veld of **Naam** en **PatientID** van de bedoelde patiënt zijn. Typ zo nodig een aantekening en klik op **Opslaan**. Heeft u tijdens de opname snapshots gemaakt, dan meldt het venster dat die in de meting worden bewaard.
 
    ![Het venster Recording opslaan, ingevuld voor een testpatiënt](img/recording_opslaan_ingevuld.png)
 
@@ -121,18 +117,16 @@ Vier dingen gelden op alle pagina's:
 
    ![De melding na het opslaan](img/recording_opgeslagen.png)
 
-9. **Sla ook de snapshots op**, als u die gemaakt heeft. Klik in de Snapshot Sectie op **Opslaan**, plak opnieuw de naam en het patient-ID en klik op **Opslaan**.
+9. **Volgende meting?** Maak de sensoren weer onbelast en begin opnieuw bij stap 3. Na Stop is Record weer grijs: elke opname heeft haar eigen voorbereiding nodig.
 
-10. **Volgende meting?** Maak de sensoren weer onbelast en begin opnieuw bij stap 3. Na Stop is Record weer grijs: elke opname heeft haar eigen voorbereiding nodig.
-
-11. **Klaar?** Klik rechtsboven op uw gebruikersnaam en kies **Uitloggen**.
+10. **Klaar?** Klik rechtsboven op uw gebruikersnaam en kies **Uitloggen**.
 
 Let op: een nieuwe opname vervangt de vorige. Sla een meting dus op voordat u de volgende start.
 
 <a id="scenario-bekijken"></a>
 ### Scenario 2: een meting terugkijken
 
-*U wilt een eerdere meting terugzien, het interessante moment opzoeken en dat vastleggen.*
+*U wilt een eerdere meting terugzien en het interessante moment opzoeken.*
 
 1. **Open Meting Bekijken en klik op Laden.** Plak de naam en het patient-ID uit Excel. Onder het veld verschijnen de metingen van deze patiënt, de nieuwste bovenaan, met datum, tijd en grootte.
 
@@ -146,22 +140,14 @@ Let op: een nieuwe opname vervangt de vorige. Sla een meting dus op voordat u de
 
 4. **Ga daarna precies naar het juiste moment met de pijltjestoetsen.** Klik eerst in de grafiek. Daarna gaat **pijl rechts** één meting verder en **pijl links** één meting terug (een tiende seconde). Met **Shift** ingedrukt gaat het tien keer zo snel: een seconde per toetsaanslag.
 
-5. **Klik op een cirkel** om het verloop van die ene druksensor in de grafiek te zien.
+5. **Spring naar de snapshots van de meting.** Onder de grafiek staat een balk met de snapshots die tijdens de opname zijn gemaakt; in de grafiek zijn dat de rode streepjes op de onderste as. **Step Forward** en **Step Back** springen naar de volgende en de vorige snapshot, **Goto First** en **Goto Last** naar de eerste en de laatste. De meting wordt daarbij stilgezet, en de balk toont de notitie van die snapshot. Zie [Snapshots van de meting](#meting-snapshots).
 
-6. **Klik op Snapshot** om het getoonde moment vast te leggen, en typ er een notitie bij. Herhaal dat voor andere momenten.
+   ![De grafiek met drie snapshots als rode streepjes, en daaronder de balk waarmee u ernaartoe springt](img/meting_bekijken_snapshots_balk.png)
 
-7. **Klik in de Snapshot Sectie op Opslaan**, plak de naam en het patient-ID en klik op **Opslaan**. De serie is daarna terug te zien op Snapshots Bekijken.
-
-<a id="scenario-snapshots"></a>
-### Scenario 3: snapshots terugkijken
-
-1. **Open Snapshots Bekijken en klik op Laden.** Plak de naam en het patient-ID uit Excel en klik in de lijst op de serie.
-2. **Blader door de serie** met **Step Forward** en **Step Back**. **Goto First** en **Goto Last** springen naar de eerste en de laatste. Onder de knoppen staat de notitie van de getoonde snapshot.
-
-   ![Snapshots Bekijken](img/snapshots_bekijken.png)
+6. **Klik op een cirkel** om het verloop van die ene druksensor in de grafiek te zien.
 
 <a id="scenario-inloggen"></a>
-### Scenario 4: de eerste keer inloggen
+### Scenario 3: de eerste keer inloggen
 
 *U heeft net een account gekregen.*
 
@@ -186,13 +172,13 @@ Op deze pagina neemt u een meting op. U ziet hier niet wat de sensoren meten, we
 | [Weergave Sectie](#weergave-sectie) | Panels: de vinkjes Snapshots en Stoplichten. |
 | [Voorbereiding Sectie](#voorbereiding-sectie) | Meting Voorbereiden, de **?** en Kalibratie Details. |
 | [Opname Sectie](#opname-sectie) | Record, Pause, Stop en Opslaan; na het opslaan ook Info. |
-| [Snapshot Sectie](#snapshot-sectie) | Snapshot, Clear Snapshots en Opslaan. |
+| [Snapshot Sectie](#snapshot-sectie) | Snapshot en Clear Snapshots; te gebruiken tijdens een opname. |
 | [Stoplicht Sectie](#stoplicht-sectie) | De stoplichten van de vier sensoren. |
 | [Statusregel](#statusregel) | Het tijdstip van de laatste meting. |
 
 Na Stop opent het venster **Recording opslaan** vanzelf. Klikt u daar op **Afbreken**, dan is de meting niet opgeslagen maar ook niet weg: de knop **Opslaan** in de Opname Sectie opent het venster opnieuw. Doe dat voordat u een nieuwe opname start, want die vervangt de vorige.
 
-Verlaat u de pagina met een meting of snapshots die nog niet zijn opgeslagen, dan vraagt de pagina het eerst na:
+Verlaat u de pagina met een meting die nog niet is opgeslagen, dan vraagt de pagina het eerst na:
 
 ![De vraag bij het verlaten van de pagina](img/pagina_verlaten.png)
 
@@ -210,27 +196,11 @@ Op deze pagina laadt u een opgeslagen meting en speelt u die af. De pagina toont
 
 | Sectie | Wat ervan op deze pagina staat |
 |---|---|
-| [Weergave Sectie](#weergave-sectie) | Display (Grays of Colors) en Panels (het vinkje Snapshots). |
-| [Opname Sectie](#opname-sectie) | Play, Pause, Laden en Info, de [tijdschuif](#tijdschuif) en de [grafiek](#grafiek). |
-| [Snapshot Sectie](#snapshot-sectie) | Snapshot, Clear Snapshots en Opslaan. Snapshot is grijs tot er een meting is geladen. |
+| [Weergave Sectie](#weergave-sectie) | Display (Grays of Colors). |
+| [Opname Sectie](#opname-sectie) | Play, Pause, Laden en Info, de [tijdschuif](#tijdschuif), de [grafiek](#grafiek) en de balk met de [snapshots van de meting](#meting-snapshots). |
 | [Sensoren Sectie](#sensoren-sectie) | De vier Sensor Panelen. |
 
 De waarden staan hier altijd in gram, met een vaste kleurschaal.
-
-Laadt u een andere meting terwijl er nog snapshots op de pagina staan, dan verwijdert dat die snapshots. Zijn ze nog niet opgeslagen, dan vraagt de pagina het eerst na. Kies dan **Afbreken**, sla de snapshots op en laad daarna de andere meting.
-
-![De vraag bij het laden terwijl er nog snapshots zijn](img/laden_vervangt_snapshots.png)
-
-<a id="pagina-snapshots"></a>
-### Snapshots Bekijken
-
-Op deze pagina laadt u een opgeslagen serie snapshots van een patiënt en bladert u erdoor. Het verloop staat in [Scenario 3](#scenario-snapshots).
-
-| Sectie | Wat ervan op deze pagina staat |
-|---|---|
-| [Weergave Sectie](#weergave-sectie) | Display (Grays of Colors). |
-| [Snapshot Sectie](#snapshot-sectie) | Laden, Snapshots Info en de knoppen om te bladeren. |
-| [Sensoren Sectie](#sensoren-sectie) | De vier Sensor Panelen. |
 
 <a id="pagina-home"></a>
 ### Inloggen, Home en de navigatiebalk
@@ -259,15 +229,15 @@ Home toont de vraag "Wat wilt u doen?" met een knop voor elke meetpagina. De kno
 <a id="appendix-a"></a>
 ## Appendix A: de secties en panelen van de meetpagina's
 
-| Sectie | Patient Meten | Meting Bekijken | Snapshots Bekijken |
-|---|---|---|---|
-| [Weergave Sectie](#weergave-sectie) | ja | ja | ja |
-| [Voorbereiding Sectie](#voorbereiding-sectie) | ja | – | – |
-| [Opname Sectie](#opname-sectie) | ja | ja | – |
-| [Snapshot Sectie](#snapshot-sectie) | ja | ja | ja |
-| [Stoplicht Sectie](#stoplicht-sectie) | ja | – | – |
-| [Sensoren Sectie](#sensoren-sectie) | – | ja | ja |
-| [Statusregel](#statusregel) | ja | – | – |
+| Sectie | Patient Meten | Meting Bekijken |
+|---|---|---|
+| [Weergave Sectie](#weergave-sectie) | ja | ja |
+| [Voorbereiding Sectie](#voorbereiding-sectie) | ja | – |
+| [Opname Sectie](#opname-sectie) | ja | ja |
+| [Snapshot Sectie](#snapshot-sectie) | ja | – |
+| [Stoplicht Sectie](#stoplicht-sectie) | ja | – |
+| [Sensoren Sectie](#sensoren-sectie) | – | ja |
+| [Statusregel](#statusregel) | ja | – |
 
 De afbeeldingen met de namen van de secties staan bij [Patient Meten](#pagina-meten) en [Meting Bekijken](#pagina-bekijken).
 
@@ -278,14 +248,14 @@ De Weergave Sectie bepaalt wat u ziet. Ze verandert niets aan wat er gemeten of 
 
 #### Display
 
-Op Meting Bekijken en Snapshots Bekijken kiest u hoe de waarden worden getoond:
+Op Meting Bekijken kiest u hoe de waarden worden getoond:
 
 - **Grays:** grijstinten, van middengrijs (laag) naar wit (hoog).
 - **Colors:** kleur, van grijs via blauw, groen en geel naar rood (hoog).
 
 #### Panels
 
-Met de vinkjes verbergt u secties die u niet nodig heeft: **Snapshots** de Snapshot Sectie en **Stoplichten** de Stoplicht Sectie.
+Op Patient Meten verbergt u met de vinkjes secties die u niet nodig heeft: **Snapshots** de Snapshot Sectie en **Stoplichten** de Stoplicht Sectie.
 
 <a id="voorbereiding-sectie"></a>
 ### A.2 Voorbereiding Sectie
@@ -300,7 +270,7 @@ De knop **Meting Voorbereiden (Remove grid offsets en meet Loadcell Tarras)** me
 - **De melding daarna** noemt per sensor wat er gemeten is. Een sensor die niet meet, wordt overgeslagen.
 - **Na Stop** is de rand weer groen: elke opname vraagt een nieuwe voorbereiding.
 
-Twee meldingen vragen uw aandacht:
+Deze meldingen vragen uw aandacht:
 
 - **"Meting niet voorbereid":** geen enkele sensor meet. Er is niets gemeten en Record blijft grijs. Kijk naar de stoplichten.
 
@@ -309,6 +279,14 @@ Twee meldingen vragen uw aandacht:
 - **Een rode regel "Let op: ...":** bij een sensorgrid wijkt het gemeten nulpunt sterk af van dat tijdens de kalibratie. Meestal was het sensorgrid dan niet onbelast. Ontlast het en klik opnieuw op Meting Voorbereiden.
 
   ![De waarschuwing dat een sensorgrid mogelijk niet onbelast was](img/meting_voorbereid_waarschuwing.png)
+
+- **"Meting niet voorbereid", met "De loadcell is nog niet gekalibreerd":** een loadcell die metingen stuurt, is nog niet gekalibreerd. De melding noemt welke. Vraag een Onderzoeker om de loadcell te kalibreren; daarna kunt u verder.
+
+  ![De melding dat een loadcell nog niet gekalibreerd is](img/loadcell_niet_gekalibreerd.png)
+
+- **"Loadcell kalibratie", met de vraag "Is dat acceptabel?":** de kalibratie van een loadcell is ouder dan een dag. De melding noemt van wanneer ze is. **Ja, ga verder** gaat door met de voorbereiding. **Nee, ik wil eerst een nieuwe kalibratie maken** breekt af; er is dan niets gemeten. Vraag in dat geval een Onderzoeker om de loadcell opnieuw te kalibreren.
+
+  ![De vraag of een loadcell-kalibratie van meer dan een dag oud acceptabel is](img/loadcell_kalibratie_oud.png)
 
 De **?** naast de knop geeft de korte uitleg.
 
@@ -319,9 +297,9 @@ De knop **Kalibratie Details** toont welke kalibratie de pagina bij het openen v
 <a id="opname-sectie"></a>
 ### A.3 Opname Sectie
 
-De Opname Sectie bestaat uit het Opname Paneel en, op Meting Bekijken, de tijdschuif en de grafiek.
+De Opname Sectie bestaat uit het Opname Paneel en, op Meting Bekijken, de tijdschuif, de grafiek en de balk met de snapshots van de meting.
 
-![De Opname Sectie op Meting Bekijken: het Opname Paneel, de tijdschuif en de grafiek](img/meting_bekijken_opname_sectie.png)
+![De Opname Sectie op Meting Bekijken: het Opname Paneel, de tijdschuif, de grafiek en de balk met de snapshots van de meting](img/meting_bekijken_opname_sectie.png)
 
 <a id="opname-paneel"></a>
 #### Opname Paneel
@@ -344,9 +322,9 @@ Afspelen (Meting Bekijken):
 
 Verder in het paneel:
 
-- **De tekst naast de knoppen** toont de stand: Ready, Recording, Paused, Stopped of Playing, met het aantal metingen (frames). Er zijn ongeveer tien metingen per seconde.
+- **De tekst naast de knoppen** toont de stand: Ready, Recording, Paused, Stopped of Playing, met het aantal metingen (frames). Er zijn ongeveer tien metingen per seconde. Maakte u tijdens de opname snapshots, dan staat hun aantal erachter.
 - **sensor_val** en **loadcell_val** (Meting Bekijken) zijn de waarden van de geselecteerde druksensor en van de loadcell op het getoonde moment.
-- **Info** toont het patient-ID en de aantekening van de meting. De knop verschijnt zodra de meting is opgeslagen of geladen.
+- **Info** toont het patient-ID, het aantal snapshots in de meting en de aantekening van de meting. De knop verschijnt zodra de meting is opgeslagen of geladen.
 
   ![Het venster Recording info](img/recording_info.png)
 
@@ -377,36 +355,38 @@ De schuif onder het paneel verschijnt op Meting Bekijken zodra een meting is gel
 - **Klikken of slepen in de grafiek** springt naar dat moment. Een afspelende meting wordt daarbij eerst stilgezet.
 - **Pijltjestoetsen:** na een klik in de grafiek gaat pijl rechts één meting verder en pijl links één meting terug. Met Shift ingedrukt zijn het er tien. De pijltjestoetsen werken ook als de tijdschuif is aangeklikt. Staat de cursor in een invoerveld of op een keuzerondje, dan doen ze daar hun gewone werk; klik dan eerst in de grafiek.
 - **Een andere druksensor bekijken:** klik op de cirkel daarvan.
+- **Rode streepjes op de onderste as** geven aan waar tijdens de opname een snapshot is gemaakt; zie [Snapshots van de meting](#meting-snapshots).
+
+<a id="meting-snapshots"></a>
+#### Snapshots van de meting
+
+Een snapshot die tijdens een opname is gemaakt, ook in een pauze van die opname, wordt met de meting meebewaard: het moment waarop hij is gemaakt en zijn notitie. Op Meting Bekijken staat daarvoor onder de grafiek een balk.
+
+![De grafiek met drie snapshots als rode streepjes, en daaronder de balk waarmee u ernaartoe springt](img/meting_bekijken_snapshots_balk.png)
+
+- **Snapshots in deze recording:** het aantal. Heeft de meting er geen, dan staat dat er. Dat geldt ook voor elke meting die is opgeslagen voordat het meetsysteem dit kon.
+- **Step Back** en **Step Forward** springen naar de vorige en de volgende snapshot, gerekend vanaf het getoonde moment. **Goto First** en **Goto Last** springen naar de eerste en de laatste.
+- **Een sprong zet de meting stil** op het moment van die snapshot. De cirkels, de grafiek en de tijdschuif tonen dat moment. Met **Pause** speelt de meting vanaf daar verder.
+- **Snapshot 2 van 3** en **Notitie:** staan er zolang het getoonde moment dat van een snapshot is.
+- **In de grafiek** is elke snapshot een rood streepje op de onderste as, links en in het ingezoomde deel rechts. Het streepje van de getoonde snapshot is langer.
+
+Deze snapshots horen bij de meting: bij het terugkijken kunt u ze niet wijzigen of weggooien, en er ook geen bijmaken. Maken doet u tijdens de opname; zie de [Snapshot Sectie](#snapshot-sectie).
 
 <a id="snapshot-sectie"></a>
 ### A.4 Snapshot Sectie
 
-Een snapshot legt vast wat de sensoren op één moment meten of, op Meting Bekijken, wat de afgespeelde meting op dat moment toont.
+Met een snapshot markeert u een moment in de opname, met een notitie erbij. De snapshots worden met de meting bewaard; bij het terugkijken springt u ernaartoe (zie [Snapshots van de meting](#meting-snapshots)).
 
-Maken (Patient Meten en Meting Bekijken):
+De Snapshot Sectie staat op Patient Meten. Ze is alleen te gebruiken zolang een opname loopt of in pauze staat: van Record tot Stop. Daarbuiten is ze grijs. Houd de muis boven een grijze knop of boven het grijze notitieveld; dan verschijnt waarom.
 
-- **Snapshot** maakt er een bij. De snapshotknop op een sensor doet hetzelfde. Tijdens of buiten een opname maakt geen verschil.
-- **Notitie bij laatste snapshot:** de tekst hoort bij de snapshot die u het laatst maakte (hooguit 200 tekens). Bij een nieuwe snapshot wordt het veld leeg; de eerdere notitie blijft bij haar eigen snapshot.
-- **Clear Snapshots** gooit alle snapshots weg die op de pagina staan.
-- **Snapshots:** toont het aantal.
-- **Opslaan** bewaart de hele serie in één keer. U plakt de naam en het patient-ID en klikt op Opslaan. De serie komt bij de metingen van die patiënt.
+![De grijze Snapshot Sectie, met de uitleg die verschijnt als u de muis boven de knop Snapshot houdt](img/snapshot_grijs_tooltip.png)
 
-  ![Het venster Snapshots opslaan](img/snapshots_opslaan.png)
+- **Snapshot** maakt er een bij. De snapshotknop op een sensor doet hetzelfde.
+- **Notitie bij laatste snapshot:** de tekst hoort bij de snapshot die u het laatst maakte (hooguit 200 tekens). Bij een nieuwe snapshot wordt het veld leeg; de eerdere notitie blijft bij haar eigen snapshot. Typ de notitie vóór Stop: daarna is het veld grijs.
+- **Clear Snapshots** gooit de snapshots van de lopende opname weg.
+- **Snapshots:** toont het aantal van de laatste opname. Bij een nieuwe Record begint de telling opnieuw.
 
-- **Snapshots Info** verschijnt na het opslaan of laden en toont het patient-ID en de aantekening van de serie.
-
-Bladeren (Snapshots Bekijken):
-
-![De Snapshot Sectie op Snapshots Bekijken](img/snapshots_bekijken_sectie.png)
-
-- **Laden** haalt een serie van een patiënt op.
-
-  ![De lijst met series snapshots van een patiënt](img/snapshots_laden_lijst.png)
-
-- **Step Back** en **Step Forward** gaan één snapshot terug of verder; **Goto First** en **Goto Last** naar de eerste of de laatste.
-- **Index:** het nummer van de getoonde snapshot; de eerste is 0.
-- **Notitie bij deze snapshot:** de notitie die bij het maken is getypt. Hier kunt u haar lezen, niet wijzigen.
-- Bij vier of meer snapshots verschijnt ook een schuif.
+![Een snapshot met een notitie, tijdens een opname](img/snapshot_met_notitie.png)
 
 <a id="stoplicht-sectie"></a>
 ### A.5 Stoplicht Sectie
@@ -427,7 +407,7 @@ De **?** rechts legt de kleuren uit:
 <a id="sensoren-sectie"></a>
 ### A.6 Sensoren Sectie
 
-Op Meting Bekijken en Snapshots Bekijken toont de Sensoren Sectie de vier sensoren naast elkaar, elk in een eigen Sensor Paneel. Van boven naar beneden:
+Op Meting Bekijken toont de Sensoren Sectie de vier sensoren naast elkaar, elk in een eigen Sensor Paneel. Van boven naar beneden:
 
 - **3D Surface** toont de waarden als een oppervlak in drie dimensies. Nog een klik gaat terug naar de cirkels.
 - **De cirkels:** elke cirkel is één druksensor, met zijn waarde in gram. Een cirkel met een zwarte rand is gekalibreerd; een druksensor zonder kalibratie toont altijd 0. "No data" betekent dat dit sensorgrid niet in de meting voorkomt.
@@ -447,7 +427,7 @@ Onderaan Patient Meten staat **Laatste update** met het tijdstip waarop de pagin
 <a id="appendix-b"></a>
 ## Appendix B: naam en patient-ID plakken uit Excel
 
-Overal waar een meting of snapshots bij een patiënt horen (opslaan en laden), vraagt de website om **Naam plus patientID**. Dat veld vult u niet in door te typen, alleen door te plakken. Zo kan er geen tikfout in een patient-ID komen.
+Overal waar een meting bij een patiënt hoort (opslaan en laden), vraagt de website om **Naam plus patientID**. Dat veld vult u niet in door te typen, alleen door te plakken. Zo kan er geen tikfout in een patient-ID komen.
 
 1. Selecteer in Excel de twee cellen van de patiënt: de naam (links) en het patient-ID (rechts ernaast), in dezelfde rij.
 
@@ -494,7 +474,10 @@ De reden staat in rood onder het veld:
 | Alle stoplichten zijn rood. | De pagina krijgt geen antwoord van het meetsysteem. Wacht een paar seconden; tijdens opslaan en laden kan dit kort voorkomen. Blijft het zo, controleer dan de wifi-verbinding. |
 | De stoplichten gaan even op rood en daarna weer op groen. | Een korte storing in de verbinding. Een lopende opname mist dan die seconden; herhaal de meting als dat ertoe doet. |
 | **Record** is grijs. | De meting is nog niet voorbereid. Klik op Meting Voorbereiden. |
+| **Snapshot** is grijs. | Snapshots maakt u tijdens een opname. Klik eerst op Record. |
 | "Meting niet voorbereid". | Geen enkele sensor meet. Kijk naar de stoplichten. |
+| "De loadcell is nog niet gekalibreerd." | Een loadcell die metingen stuurt, is niet gekalibreerd. Vraag een Onderzoeker om hem te kalibreren. |
+| "De laatste loadcell kalibratie is van ..." | De kalibratie is ouder dan een dag. Kies **Ja, ga verder**, of vraag een Onderzoeker om de loadcell opnieuw te kalibreren. |
 | Een rode regel "Let op: ..." na Meting Voorbereiden. | Een sensorgrid was waarschijnlijk niet onbelast. Ontlast het en klik opnieuw op Meting Voorbereiden. |
 | "Kalibratie niet geladen" bij het openen van Patient Meten. | De kalibratie kon niet van het meetsysteem worden opgehaald. De melding noemt de reden. Meld dit aan een Onderzoeker voordat u gaat meten. |
 | "Opslaan mislukt", met "Geen SD-kaart gevonden." | Er zit geen SD-kaart in het meetsysteem, of die wordt niet herkend. De meting staat nog op de pagina: laat de pagina open en waarschuw een Onderzoeker. |

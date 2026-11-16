@@ -19,7 +19,33 @@ namespace crt
       return Math.round(s.filteredWeight * s.lcScale + s.lcTareOffset);
     }
 
-    function snapTake() {
+    // Gebruiker en Onderzoeker (Patient Meten, Kalibreren): snapshots bestaan bij hen alleen als
+    // deel van een recording (recording-snapshots, gridrecplay.js). Buiten een lopende of
+    // gepauzeerde opname is het snapshot-paneel daarom grijs, en doet ook de knop op een sensor
+    // niets. Een Admin (Grid View) maakt, bewaart en bekijkt snapshots zoals voorheen.
+    const SNAP_LOCK_TIP = 'Snapshots maakt u tijdens een opname: van Record tot Stop. Ze worden met de opname bewaard.';
+    function snapLocked() {
+      return userMode === 'meten' && recState !== 'recording' && recState !== 'paused';
+    }
+    // De knoppen en het notitieveld grijs of niet, met de reden op de span eromheen (data-tip).
+    function snapLockSync() {
+      const locked = snapLocked();
+      document.getElementById('btnSnapClear').disabled = locked || snapFrames.length === 0;
+      document.querySelectorAll('.snap-wrap').forEach(function(w) { if (locked) w.dataset.tip = SNAP_LOCK_TIP; else delete w.dataset.tip; });
+    }
+    // Record (recRecord): bij een Gebruiker en Onderzoeker begint een nieuwe opname zonder de
+    // snapshots van de vorige.
+    function snapNewRecording() {
+      if (!userMode) return;
+      snapFrames = [];
+      snapIdx = 0;
+      miReset(MI_SNAP);
+      snapUpdateUI();
+    }
+
+    // fromFrame: door de snapshotknop op een sensor (applyFrame in grid.html), anders de knop Snapshot.
+    function snapTake(fromFrame) {
+      if (snapLocked()) return;
       const frame = {sensors: SENSOR_IDS.map(id => {
         const s = sensors[id];
         return {
@@ -37,6 +63,7 @@ namespace crt
       if (Object.keys(off).length > 0) frame.offsets = off;
       snapFrames.push(frame);
       miContentChanged(MI_SNAP);
+      recSnapAdd(frame, fromFrame === true);   // tijdens een opname: ook een snapshot van de recording (gridrecplay.js)
       snapUpdateUI();
     }
 
@@ -62,30 +89,40 @@ namespace crt
       const fld = document.getElementById('snapNote');
       const f = snapNoteFrame();
       const ro = (userMode === 'snapshots');
+      const locked = snapLocked();
       document.getElementById('snapNoteLbl').textContent = snapReplaying ? 'Notitie bij deze snapshot:' : 'Notitie bij laatste snapshot:';
-      fld.disabled = !f;
+      fld.disabled = !f || locked;
       fld.readOnly = ro;
-      fld.placeholder = !f ? (ro ? '' : 'Maak eerst een snapshot') : ro ? '(geen notitie)' : 'Optionele notitie bij deze snapshot';
+      fld.placeholder = !f ? (ro ? '' : locked ? 'Snapshots maakt u tijdens een opname' : 'Maak eerst een snapshot') : ro ? '(geen notitie)' : 'Optionele notitie bij deze snapshot';
       const v = (f && typeof f.note === 'string') ? f.note : '';
       if (fld.value !== v) fld.value = v;
     }
     function snapNoteInput(v) {
       const f = snapNoteFrame();
-      if (!f || userMode === 'snapshots') return;
+      if (!f || userMode === 'snapshots' || snapLocked()) return;
       if (v) f.note = v; else delete f.note;
       miContentChanged(MI_SNAP);
     }
 
-    // Meting bekijken: Snapshot pas als er een recording is geladen (die bepaalt wat er te zien is).
+    // De knop Snapshot en de rest van het paneel volgen de toestand van de opname (recUpdateInfo).
+    // Meting bekijken: Snapshot pas als er een recording is geladen (die bepaalt wat er te zien is);
+    // het paneel is daar voor een Gebruiker en Onderzoeker verborgen.
+    var snapWasLocked = null;
     function snapUpdateSnapshotButton() {
       const b = document.getElementById('btnSnapshot');
       const off = (userMode === 'bekijken' && recFrames.length === 0);
-      b.disabled = off;
+      const locked = snapLocked();
+      b.disabled = off || locked;
       b.title = off ? 'Laad eerst een recording.' : '';
+      if (locked === snapWasLocked) return;   // alleen bij een wisseling (dit loopt mee met elke opgenomen meting)
+      snapWasLocked = locked;
+      snapLockSync();
+      snapNoteSync();
     }
 
     function snapClear() {
       snapFrames = [];
+      recSnapsDropLive();   // ze horen ook niet meer bij de opname (gridrecplay.js)
       if (snapReplaying) snapReplayStop();
       snapIdx = 0;
       miReset(MI_SNAP);
@@ -176,7 +213,7 @@ namespace crt
       document.getElementById('snapIdxInfo').textContent = 'Index: ' + snapIdx;
       document.getElementById('btnSnapDownload').disabled = (snapFrames.length === 0);
       document.getElementById('btnSnapSave').disabled = (snapFrames.length === 0);
-      document.getElementById('btnSnapClear').disabled = (snapFrames.length === 0);
+      snapLockSync();   // Clear Snapshots, en de reden als het paneel grijs is
       document.getElementById('btnSnapReplay').disabled = (snapFrames.length === 0);
       const slider = document.getElementById('snapSlider');
       slider.max = Math.max(0, snapFrames.length - 1);

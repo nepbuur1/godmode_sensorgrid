@@ -22,11 +22,25 @@ namespace crt
       return s.lcScale !== 0 ? (raw - s.lcTareOffset) / s.lcScale : 0;
     }
 
-    // Tijdstip van de laatste Tare of Calibrate van deze loadcell; gaat mee in de meta en in
-    // loadCellKalibratie.json (gridcalfiles.js).
+    // Tijdstip van de laatste Calibrate van deze loadcell; gaat mee in de meta en in de
+    // loadcell-kalibratiebestanden (gridcalfiles.js). Tare zet het niet: Meting Voorbereiden meet
+    // de tarra bij elke opname opnieuw, de schaal van Calibrate is wat veroudert.
     function lcStamp(id) {
       sensors[id].lcCalAt = new Date().toISOString();
       setCookie("lcCalAt" + id, sensors[id].lcCalAt, 365);
+    }
+    // Is de loadcell van deze sensor gekalibreerd? Niet als er nooit een Calibrate was: geen
+    // tijdstip en nog de beginschaal 1. (Een kalibratie van voor de tijdstippen heeft wel een
+    // eigen schaal, maar geen tijdstip.)
+    function lcIsCalibrated(s) {
+      return !!s.lcCalAt || s.lcScale !== 1;
+    }
+    // Ouder dan een dag, of van een onbekend tijdstip: dan vraagt Meting Voorbereiden het eerst na
+    // (prepRun, gridprepare.js).
+    const LC_MAX_AGE_MS = 24 * 3600 * 1000;
+    function lcCalOld(s) {
+      const t = s.lcCalAt ? Date.parse(s.lcCalAt) : NaN;
+      return isNaN(t) || Date.now() - t > LC_MAX_AGE_MS;
     }
 
     function lcTare(id) {
@@ -34,7 +48,6 @@ namespace crt
       s.lcTareOffset = lcMedianRaw(s);
       s.filteredWeight = null;
       setCookie("lcTare" + id, s.lcTareOffset, 365);
-      lcStamp(id);
     }
 
     function lcCalibrate(id) {
@@ -48,6 +61,7 @@ namespace crt
       setCookie("lcScale" + id, s.lcScale, 365);
       setCookie("lcKnown" + id, knownGrams, 365);
       lcStamp(id);
+      calAfterLcCalibrate(id);   // Onderzoeker: meteen naar de SD-kaart (gridcalfiles.js)
     }
 
     // "?" in het loadcell-venster: uitleg van Tare en Calibrate (dialoog van gridmeasinfo.js).
@@ -64,7 +78,10 @@ namespace crt
       ].forEach(t => steps.appendChild(miEl('li', '', t)));
       box.appendChild(miEl('p', '', 'Is alleen het nulpunt verschoven (bijvoorbeeld na een tijdje), dan is opnieuw Tare met een onbelaste loadcell genoeg; de schaal van Calibrate blijft gelden.'));
       box.appendChild(miEl('p', '', 'Kalibreer de loadcell voordat je een kalibratiemeting opneemt voor "Herkalibreer druksensoren": die gebruikt de loadcell-grammen als referentie.'));
-      box.appendChild(miEl('p', '', 'Tarra en schaal worden in deze browser bewaard en gaan mee in de meta van recording-, snapshot- en meta-downloads.'));
+      box.appendChild(miEl('p', '', 'Er zijn twee loadcell-kalibraties: die van de loadcellen waarmee de sensorgrids worden gekalibreerd (pagina Grid Kalibreren) ' +
+        'en die van de loadcellen bij een patiëntmeting (pagina Patient Meten). Elke pagina gebruikt en bewaart haar eigen kalibratie.'));
+      box.appendChild(miEl('p', '', 'Voor een Onderzoeker zet Calibrate de kalibratie van die loadcell meteen op de SD-kaart. ' +
+        'Meting Voorbereiden vraagt het na als de kalibratie ouder is dan een dag.'));
       miButton(box.appendChild(miEl('div', 'mi-buttons')), 'Sluiten', miClose);
     }
 

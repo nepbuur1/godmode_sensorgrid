@@ -72,8 +72,16 @@ namespace crt
     }
     // Niet-opgeslagen (niet gedownload en niet op de SD-kaart) recording en/of snapshots: in Patient
     // meten en voor een Admin beide, in Meting bekijken alleen snapshots, in Snapshots bekijken niets.
+    // Snapshots die alleen bestaan uit snapshots van een opgeslagen recording gaan niet verloren:
+    // ze staan, met hun notities, in die recording (snapsInSavedRec, gridrecplay.js).
+    // Een Gebruiker en Onderzoeker (userMode) hebben geen losse snapshots: die van hen bestaan alleen
+    // als deel van een recording (snapLocked, gridsnapshot.js), dus bij hen telt alleen de recording.
+    function snapUnsaved() {
+      if (userMode) return false;
+      return snapFrames.length > 0 && !MI_SNAP.downloaded && !MI_SNAP.sdName && !snapsInSavedRec();
+    }
     function unsavedText() {
-      const snap = snapFrames.length > 0 && !MI_SNAP.downloaded && !MI_SNAP.sdName;
+      const snap = snapUnsaved();
       if (userMode === "bekijken") return snap ? "U heeft nog niet-opgeslagen snapshots." : null;
       if (userMode !== "meten" && userRole !== ROLE_ADMIN) return null;
       const rec = recFrames.length > 0 && !MI_REC.downloaded && !MI_REC.sdName;
@@ -101,7 +109,7 @@ namespace crt
         return text ? [text] : [];
       }
       const lines = kalRecLines();
-      if (snapFrames.length > 0 && !MI_SNAP.downloaded && !MI_SNAP.sdName) lines.push("De snapshots zijn nog niet opgeslagen.");
+      if (snapUnsaved()) lines.push("De snapshots zijn nog niet opgeslagen.");
       return lines;
     }
     function umWarn(title, lines, noLabel, onYes) {

@@ -187,7 +187,7 @@ namespace crt
       margin-left: auto;
     }
     /* Admin: de kalibratiebestanden (gridcalfiles.js), links van de meta-knoppen: per groep 2 knoppen.
-       Vier groepen naast elkaar (loadcell pc, loadcell SD-kaart, sensorgrid pc, sensorgrid SD-kaart);
+       Zes groepen, vier naast elkaar: op de eerste rij de twee loadcell-kalibraties (voor de gridkalibratie en voor de patientmeting, elk pc en SD-kaart), op de tweede de sensorgrid-kalibratie;
        naast de andere controls is daar geen plaats voor, dus ze staan met de meta-knoppen op een
        eigen regel eronder. */
     .ctrl-calfiles {
@@ -397,10 +397,8 @@ namespace crt
     .lc-tare-row {
       position: relative;
     }
-    .lc-tare-row .lc-help {
-      position: absolute;
-      right: 0;
-    }
+    /* de "?" staat naast Calibrate; het veld ervoor wordt smaller zodat de rij op een regel past */
+    .lc-row .lc-help { flex: 0 0 auto; }
     .mi-box ol { margin: 0.2rem 0; padding-left: 1.3rem; line-height: 1.4; }
     .mi-box ol li { margin-bottom: 0.3rem; }
     .mi-box p { margin: 0.2rem 0; line-height: 1.4; }
@@ -562,6 +560,33 @@ namespace crt
     .ac-table th, .ac-table td { border: 1px solid #b2dfdb; padding: 0.15rem 0.4rem; text-align: left; }
     .ac-table tr.ac-ok td { background: #f1f8e9; }
     .ac-table tr.ac-skip td { background: #fff3e0; }
+    /* Recording-snapshots: balk onder de grafiek van een afgespeelde recording, met de navigatie
+       naar de snapshots die tijdens de opname zijn gemaakt (recSnapUpdateUI, gridrecplay.js) */
+    .rec-snap-panel {
+      margin-bottom: 1rem;
+      padding: 0.4rem 0.5rem;
+      border: 2px solid #b39ddb;
+      border-radius: 6px;
+      background: #f3e5f5;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .rec-snap-nav { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; }
+    .rec-snap-panel button {
+      padding: 0.3rem 0.8rem;
+      border: 2px solid #999;
+      border-radius: 4px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #666;
+    }
+    .rec-snap-panel button:disabled { opacity: 0.4; cursor: default; }
+    .rec-snap-info { font-size: 0.8rem; font-weight: 600; color: #555; }
+    .rec-snap-note { flex: 1; min-width: 12rem; font-size: 0.85rem; color: #222; }
     .snapshot-panel {
       margin-bottom: 1rem;
       padding: 0.5rem;
@@ -599,9 +624,12 @@ namespace crt
       border-color: #4a148c;
     }
     /* notitie per snapshot (snapNoteSync, gridsnapshot.js) */
+    /* De span om een knop of veld van het snapshot-paneel: een grijze knop krijgt zelf geen
+       muis-events, de span toont waarom hij grijs is (snapLockSync, gridsnapshot.js). */
+    .snap-wrap { display: inline-flex; }
+    .snap-note-wrap { flex: 1; max-width: 44rem; }
     #snapNote {
       flex: 1;
-      max-width: 44rem;
       padding: 0.3rem 0.5rem;
       border: 1px solid #999;
       border-radius: 4px;

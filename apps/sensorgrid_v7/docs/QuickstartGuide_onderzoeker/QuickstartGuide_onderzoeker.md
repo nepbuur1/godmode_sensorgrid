@@ -14,17 +14,17 @@ Meer in de User Manual: [Wat u nodig heeft](../UserManual_onderzoeker/UserManual
 
 Open de pagina **Patient Meten**. Kies in de Weergave Sectie zo nodig **Norm AutoCal** (waarden in gram) en **MaxFixed** met 3500. De cijfers in de afbeelding horen bij de stappen eronder.
 
-![De pagina Patient Meten met de zes stappen](img/stappen_patient_meten.png)
+![De pagina Patient Meten met de vijf stappen](img/stappen_patient_meten.png)
 
 1. **Controleer de stoplichten.** De cirkel is het sensorgrid, het vierkant de loadcell daarvan. Alles wat u gebruikt, hoort groen te zijn. Gebruikt u een loadcell niet, dan is een rood vierkant in orde.
 
-2. **Klik op Meting Voorbereiden terwijl er nog geen krachten zijn**, dus vóór het aandraaien van de pelottes of het aantrekken van de brace. Na de melding is **Record** te gebruiken.
+2. **Klik op Meting Voorbereiden terwijl er nog geen krachten zijn**, dus vóór het aandraaien van de pelottes of het aantrekken van de brace. Na de melding is **Record** te gebruiken. Gebruikt u loadcellen, dan moeten die op deze pagina gekalibreerd zijn (Tare, een bekend gewicht, Calibrate in het Loadcell Paneel); is dat langer dan een dag geleden, dan vraagt de pagina het eerst na.
 
 3. **Klik op Record** en breng de krachten aan. Onder de stoplichten ziet u per sensorgrid wat de druksensoren meten.
 
    ![Twee sensorgrids onder belasting, in gram en in kleur](img/sensoren_onder_belasting.png)
 
-4. **Klik op Snapshot** op de momenten die ertoe doen, en typ er een notitie bij. Dat mag zo vaak als u wilt, en het mag ook worden overgeslagen.
+4. **Klik op Snapshot** op de momenten die ertoe doen, en typ er een notitie bij. Dat mag zo vaak als u wilt, en het mag ook worden overgeslagen. De snapshots worden met de meting bewaard. Het kan alleen tijdens de opname: daarvoor en daarna is de knop grijs.
 
 5. **Klik op Stop.** Het venster **Recording opslaan** opent vanzelf.
 
@@ -35,8 +35,6 @@ Open de pagina **Patient Meten**. Kies in de Weergave Sectie zo nodig **Norm Aut
    - Klik in het veld **Naam plus patientID** en druk op **Ctrl+V**. Controleer onder het veld of **Naam** en **PatientID** van de bedoelde patiënt zijn, en klik op **Opslaan**. De meting gaat naar de SD-kaart en ook naar de downloadmap van uw laptop.
 
      ![Het venster Recording opslaan, ingevuld voor een testpatiënt](img/recording_opslaan_ingevuld.png)
-
-6. **Sla ook de snapshots op**, als u die gemaakt heeft: klik in de Snapshot Sectie op **Opslaan**, antwoord **Ja** op de vraag "Is dit een patient-meting?", plak opnieuw de naam en het patient-ID en klik op **Opslaan**.
 
 **Volgende meting?** Maak de sensoren weer onbelast en begin opnieuw bij stap 2.
 
@@ -51,22 +49,20 @@ Meer in de User Manual: [Scenario 2: een patiënt meten](../UserManual_onderzoek
 1. Open **Meting Bekijken** en klik op **Laden**. Kies **Een patient meting**, plak de naam en het patient-ID uit Excel en klik in de lijst op de meting. De meting speelt daarna vanzelf af.
 2. Kies de weergave; gebruikelijk is **Norm AutoCal** met **MaxFixed** op 3500.
 3. Versleep de tijdschuif of klik in de grafiek om naar een moment te gaan. Na een klik in de grafiek gaat u met **pijl rechts** en **pijl links** één meting verder of terug; met **Shift** ingedrukt zijn het er tien.
-4. Klik op een cirkel om het verloop van die ene druksensor in de grafiek te zien.
-5. Klik op **Snapshot** om het getoonde moment vast te leggen, en sla de snapshots op met **Opslaan** in de Snapshot Sectie.
+4. Spring met **Step Forward** en **Step Back**, in de balk onder de grafiek, naar de snapshots die tijdens de opname zijn gemaakt. In de grafiek zijn dat de rode streepjes op de onderste as.
+5. Klik op een cirkel om het verloop van die ene druksensor in de grafiek te zien.
 
 ![Een geladen meting, stilgezet op het moment met de hoogste druk](img/meting_bekijken.png)
 
-Opgeslagen snapshots bekijkt u op **Snapshots Bekijken**: klik op **Laden**, kies **Een patient meting**, plak de naam en het patient-ID, klik op de serie en blader met **Step Forward** en **Step Back**.
-
-Meer in de User Manual: [Scenario 3: een meting terugkijken](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-bekijken) · [de grafiek](../UserManual_onderzoeker/UserManual_onderzoeker.html#grafiek) · [Scenario 4: snapshots terugkijken](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-snapshots)
+Meer in de User Manual: [Scenario 3: een meting terugkijken](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-bekijken) · [de grafiek](../UserManual_onderzoeker/UserManual_onderzoeker.html#grafiek) · [snapshots van de opname](../UserManual_onderzoeker/UserManual_onderzoeker.html#meting-snapshots)
 
 ## De sensorgrids kalibreren
 
 *Nodig: de aangepaste 3D-printer met veer en loadcell, en een keukenweegschaal. Het sensorgrid ligt vast op de printer.*
 
-1. **Open de pagina Kalibreren** en controleer de stoplichten: de cirkel en het vierkant van het sensorgrid horen groen te zijn.
+1. **Open de pagina Grid Kalibreren** en controleer de stoplichten: de cirkel en het vierkant van het sensorgrid horen groen te zijn.
 
-2. **Kalibreer de loadcell**, in het Loadcell Paneel onder het sensorgrid. Klik met een onbelaste loadcell op **Tare**. Laat de printkop daarna op de keukenweegschaal drukken, vul het afgelezen gewicht in bij **Known weight (g)** en klik op **Calibrate**.
+2. **Kalibreer de loadcell**, in het Loadcell Paneel onder het sensorgrid. Klik met een onbelaste loadcell op **Tare**. Laat de printkop daarna op de keukenweegschaal drukken, vul het afgelezen gewicht in bij **Known weight (g)** en klik op **Calibrate**. De kalibratie staat daarmee op de SD-kaart.
 
    ![Het Loadcell Paneel na Calibrate met 500 g](img/loadcell_na_calibrate.png)
 
@@ -82,21 +78,22 @@ Meer in de User Manual: [Scenario 3: een meting terugkijken](../UserManual_onder
 
    ![kalibratie_check: zes druksensoren zijn in de laatste ronde gelukt, de rest is nooit gekalibreerd](img/kalibratie_check.png)
 
-**Let op:** doe stap 2 tot en met 6 zonder de pagina te verversen of te verlaten. De kalibratie van de loadcell staat tot stap 6 alleen in de browser.
+**Let op:** de loadcellen voor de gridkalibratie en die voor de patiëntmeting hebben elk een eigen kalibratie. Wat u hier kalibreert, geldt niet op Patient Meten.
 
-Meer in de User Manual: [Scenario 1: de sensorgrids kalibreren](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-kalibreren) · [het Loadcell Paneel](../UserManual_onderzoeker/UserManual_onderzoeker.html#loadcell-paneel) · [Appendix D: herkalibreren in detail](../UserManual_onderzoeker/UserManual_onderzoeker.html#appendix-d)
+Meer in de User Manual: [Scenario 1: de sensorgrids kalibreren](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-kalibreren) · [het Loadcell Paneel en de twee loadcell-kalibraties](../UserManual_onderzoeker/UserManual_onderzoeker.html#loadcell-paneel) · [Appendix D: herkalibreren in detail](../UserManual_onderzoeker/UserManual_onderzoeker.html#appendix-d)
 
 ## Accounts
 
 Een account aanmaken of een vergeten wachtwoord opnieuw instellen doet u in het menu rechtsboven, onder uw gebruikersnaam: **Account aanmaken** en **Accounts beheren**.
 
-Meer in de User Manual: [Scenario 5: accounts aanmaken en beheren](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-accounts)
+Meer in de User Manual: [Scenario 4: accounts aanmaken en beheren](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-accounts)
 
 ## Als iets niet gaat
 
 | Wat u ziet | Wat u doet |
 |---|---|
 | **Record** is grijs. | Klik eerst op Meting Voorbereiden. |
+| **Snapshot** is grijs. | Snapshots maakt u tijdens een opname. Klik eerst op Record. |
 | Een cirkel of vierkant in de stoplichten is rood. | Controleer of de sensor aan staat, of de batterij vol is en of de loadcell is aangesloten. |
 | **Herkalibreer druksensoren** is grijs. | Houd de muis erboven: de pagina zegt waarom. |
 | De pagina "Oeps, het navigeren mislukte." | Klik op **Home**; daarna werkt alles weer. |

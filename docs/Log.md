@@ -2103,3 +2103,161 @@ scenario, in the navigation bar left of User Manual, and with links to the User 
     HTML of the Quickstart Guides (the user exports them), and the Admin.
 - All screenshots made again (the navigation bar has a link more; 123 shots, no errors) and shrunk: 62 and 34
   images for the manuals, 7 and 4 for the Quickstart Guides (copies of manual images plus the numbered one).
+
+### Recording-snapshots: the snapshots of a recording are kept in the recording (2026-11-14)
+The user asked: snapshots made during a recording are also saved in the recording itself, as
+"recording-snapshots": only the index of the measurement at the moment of the snapshot and its note, at the
+end of the recording JSON; from then on there is always a snapshots bar under a recording; a loaded recording
+shows them as vertical red ticks on the x axis of the chart; the snapshot navigation (next, previous, etc.)
+pauses the recording and jumps to the place of the snapshot; saving and loading snapshots separately stays
+as it was.
+- Built (`gridrecplay.js`, `gridsnapshot.js`, `gridrecchart.js`, `gridmeasinfo.js`, `gridusermode.js`,
+  `grid.html`, `grid.css`): `recSnaps` (index plus the snapshot, or index plus note after loading);
+  `recordingSnapshots: [{index, note}]` in the meta, the last element of the file; a purple bar under the chart
+  of a played recording with Step Back, Step Forward, Goto First, Goto Last, "Snapshot 2 van 3" and the note;
+  red ticks in the overview and in the zoomed part of the chart. See *Recording-snapshots* in the developer
+  document.
+- Choices of mine, reported to the user:
+  - The bar is a bar of its own, directly under the chart, and the snapshot panel stays what it was. A
+    snapshot taken while a recording is played is not added to that recording (the file on the card is not
+    written again); it belongs to the separate series only.
+  - The bar is there whenever a recording is played, also when it has no snapshots (it says so), and it does
+    not follow the Panels checkbox Snapshots.
+  - A snapshot taken in a pause of the recording counts too, with the last measurement before the pause.
+  - Clear Snapshots also removes them from a recording that is not saved yet.
+  - When all snapshots on the page are in a saved recording, with the notes as saved, the page no longer asks
+    about unsaved snapshots when leaving. Without this a Gebruiker would be asked every time, although
+    nothing can be lost.
+  - The save dialog of a recording says that the snapshots are kept in it, the text next to the buttons
+    counts them while recording, and Info shows the count.
+- Verified:
+  - Headless Edge: 1670 checks in 45 runs, all passed. New `test_p18` (195 checks): taking them with the
+    button, with the button on a sensor and in a pause; the file; saved or not; a note changed after saving;
+    Clear Snapshots; a new recording; loading (invalid entries dropped, sorted, two on one measurement, one on
+    the first and one on the last measurement); every button of the bar; the ticks, checked by their colour
+    in the canvas; a recording without snapshots.
+  - On the device (23 checks; live data staged in the browser, the save answered in the browser and its body
+    kept, so nothing was written to the card): a Gebruiker records with three snapshots on Patient Meten; the
+    file that would go to the card is the measurements plus the meta with the three entries; leaving asks
+    nothing; the same file read on Meting Bekijken shows three red ticks and the bar, and the buttons pause and
+    jump; a recording that is on the card (made before this change) says it has no snapshots; on Kalibreren
+    Play shows the snapshots of the recording just made, and the calibration recording holds them too.
+  - Not verified: a recording with snapshots really written to the card and loaded from it with Laden (nothing
+    is written to the card in my checks), and the button on a real sensor.
+- Both manuals and both Quickstart Guides follow: the snapshot step, saving the separate series as an option,
+  jumping to the snapshots while viewing, and a new part *Snapshots van de meting / opname* in the appendix.
+  All screenshots made again (125 shots, no errors; 63 and 35 for the manuals, 7 and 4 for the Quickstart Guides images after shrinking); in the screenshots of
+  Meting Bekijken three recording-snapshots are staged in the browser, because the file on the card has none.
+
+### No snapshots of their own for a Gebruiker and an Onderzoeker (2026-11-14)
+The user, on second thought: saving and viewing snapshots separately is not interesting for the roles Gebruiker
+and Onderzoeker for now. So: leave out the page Snapshots Bekijken for them; hide Opslaan in the snapshot bar
+for them; on Patient Meten and Kalibreren the snapshot bar is only active from the start of a recording until
+it is stopped, so these roles can only make snapshots during a recording; and hovering a grayed snapshot
+control shows a popup text with the reason.
+- Built: `off: true` on the mode `snapshots` in `USER_MODES` (`account.js`), so the page is out of the navigation
+  bar and off Home, and its address ends on Home; Opslaan of the snapshot panel hidden in the user modes;
+  `snapLocked` / `snapLockSync` in `gridsnapshot.js` (Snapshot, Clear Snapshots and the note field grayed
+  outside a running or paused recording, `snapTake` and a note change refused, the reason on the span around
+  each control); `snapNewRecording` (Record starts without the snapshots of the recording before);
+  `snapUnsaved` false in the user modes. The code of Snapshots Bekijken is kept ("for now"). An Admin keeps
+  everything. See *Snapshots for a Gebruiker and an Onderzoeker* in the developer document.
+- Choices of mine, reported to the user:
+  - On Meting Bekijken the snapshot panel (Snapshot, Clear Snapshots, the note) is hidden for these roles, and
+    with it the Panels group there. The user named Patient Meten and Kalibreren only, but a snapshot made
+    while viewing could no longer be saved or looked at anywhere, and leaving the page would still ask about
+    it. The bar of the recording-snapshots under the chart stays.
+  - The button on a sensor does nothing outside a recording either, for these roles.
+  - A note can be typed until Stop; after Stop the field is gray like the buttons.
+  - A new Record starts without the snapshots of the recording before; after Stop their count stays visible.
+  - Leaving the page no longer asks about snapshots for these roles, only about the recording.
+- Verified:
+  - Headless Edge: 1496 checks in 43 runs, all passed. New `test_p19` (104 checks); the older tests that
+    checked snapshots of their own for these roles now check them for an Admin only, and the runs for the mode
+    snapshots are gone (in the test page that address now leaves the page, as on the device).
+  - On the device (52 checks, both test accounts, live data staged, nothing written to the card): Home and the
+    navigation bar without Snapshots Bekijken; `/grid?mode=snapshots` ends on Home, also when that page was
+    the remembered last choice; no Opslaan in the snapshot panel; on Patient Meten and on Kalibreren the three
+    controls are gray on opening, a real mouse over each of them shows the reason, a click makes nothing;
+    after Meting Voorbereiden still gray; after Record usable, also in Pause; after Stop gray again with the
+    count kept; leaving asks about the recording only; a new Record starts with 0 snapshots; on Meting Bekijken
+    no snapshot panel and no Panels group.
+  - Not verified: the Admin (no test account on the device; covered in the test page only), and the button on
+    a real sensor.
+- Both manuals and both Quickstart Guides follow: no scenario and no page Snapshots Bekijken, no separate
+  saving, the snapshot section rewritten (usable from Record to Stop, the reason on a hover), five numbered
+  steps in the picture of the Quickstart Guide. All screenshots made again (107 shots, no errors; 57 and 31 images for the manuals, 7 and 4 for the Quickstart Guides).
+
+### Two loadcell calibrations, and the page Grid Kalibreren (2026-11-15)
+The user: per sensor grid there are really two loadcell calibrations to keep: one for the loadcell that
+belongs to the calibration of the sensor grid, and one for the loadcell (if any) of the patient measurement.
+Until now there was one file in current_state. Asked for: two files, loadcellen_voor_gridKalibratie and
+loadcellen_voor_patientMeting; for the Admin the loadcell buttons doubled (Upload Loadcelcal_voor_gridcal,
+Upload Loadcelcal_voor_patientmeting, and the same for Download, Laden and Opslaan); for the Onderzoeker the
+page Kalibreren renamed to "Grid Kalibreren", which uses the grid file, while Patient Meten uses the patient
+file; Meting Voorbereiden fails for a loadcell in use that is not calibrated ("De loadcell is nog niet
+gekalibreerd. Klik op het vraagteken naast de Kalibreer knop van de loadcell voor informatie hoe je dat kunt
+doen."); and when the calibration is older than a day a dialog first: "De laatste loadcell kalibratie is van
+<date-time>", "Is dat acceptabel?", "Ja, ga verder" / "Nee, ik wil eerst een nieuwe kalibratie maken" (the
+last one breaks the preparation off).
+- Built: `crt_SdStore.h` knows the two new names in current_state (and still the old one, for reading);
+  `gridcalfiles.js` has three kinds (`lcGrid`, `lcPatient`, `grid`), `calPageLcKind`, the fallback to the old
+  file, `calLcReset` and `calAfterLcCalibrate`; `gridloadcell.js` has `lcIsCalibrated` and `lcCalOld`;
+  `gridprepare.js` checks the loadcells before it measures; `account.js` names the page Grid Kalibreren (the
+  address stays `?mode=kalibreren`); the "?" of the loadcell panel moved next to Calibrate. See *Calibration
+  files* in the developer document.
+- Choices of mine, reported to the user:
+  - **The file from before the split is still read.** While one of the new files is not on the card,
+    `loadCellKalibratie.json` is read in its place, on both pages, so the calibration that is on the card now
+    keeps working. It is never written again; the first save of a kind makes the new file.
+  - **Calibrate by an Onderzoeker goes to the card at once**, to the file of the page (only that loadcell;
+    the other sensors stay as on the card). Until now a loadcell calibration reached the card only with
+    Herkalibreer, and Patient Meten had no moment to save one at all. An Admin keeps using the buttons.
+  - **The time of a loadcell calibration is that of the last Calibrate.** It was "last Tare or Calibrate",
+    but Meting Voorbereiden tares before every recording, so that time said nothing about the age.
+  - **Not calibrated** means: never a Calibrate (no time and still the initial scale 1).
+  - **On opening a page the card decides for the loadcells**: what is not in the file of the page is not
+    calibrated, also when the file cannot be read. What the browser still held may be of the other page.
+    A loadcell file that is not there yet is no error.
+  - **A Gebruiker** has no loadcell panel, so no "?" to click: for that role the second sentence of the
+    message is "Vraag een Onderzoeker om de loadcell te kalibreren."
+  - The two checks hold on every page with Meting Voorbereiden, the Grid View of the Admin too. With several
+    loadcells the message names the sensors; different times are listed per sensor; a calibration without a
+    known time (the old file has such) counts as older than a day.
+- Verified:
+  - Headless Edge: 1632 checks in 45 runs, all passed. New `test_p20` (147 checks); `test_calfiles`,
+    `test_p8`, `test_p10` and the tests of Meting Voorbereiden adapted (their staged loadcells count as
+    calibrated today).
+  - On the device (47 checks, both test accounts, loadcells staged in the browser, a save answered in the
+    browser and its body kept, so nothing written to the card): the names in the navigation bar and on Home;
+    the server answers 404 for the two new names (not on the card yet) and 400 for another name; each page asks
+    for its own file and then, because that is missing, for the old one; Kalibratie Details names it; a
+    loadcell that is not calibrated makes Meting Voorbereiden fail with the message (the Gebruiker variant for
+    a Gebruiker); a calibration of 30 hours ago gives the question, Nee measures nothing, Ja prepares; 2 hours
+    ago gives no question; the tare of the preparation leaves the time alone; Calibrate by the Onderzoeker
+    sends the file of the page, with the right kind, this loadcell from the page and the others as on the card.
+  - Seen on the real card: the old file has loadcells 2 and 3 calibrated without a time, and 1 and 4 never.
+    With the loadcells that are connected now, Meting Voorbereiden will therefore ask once, or refuse, until
+    they are calibrated again.
+  - Not verified: the Admin on the device (no test account; the twelve buttons were checked in the test page
+    only), and real loadcells.
+- **A mistake of mine: one file was written to the card.** In a repeat of the device check my script took its
+  own handler for saves away while a save was still on its way (the save follows two reads of the card and
+  took more than the 1.5 s the script waited). That save reached the server: at 2026-11-15 19:51:43 UTC
+  `current_state/loadcellen_voor_patientMeting.json` was written, with the staged calibration of my check for
+  the loadcell of sensor 1 (tare 85300, scale -300, calibrated "now") and the real values of the old file
+  for sensors 2 to 4. Left as it was, Patient Meten would have used a wrong calibration for loadcell 1 for a
+  day without asking. Found the same hour (the file showed up in the list of the card). The website cannot
+  delete a file, so I replaced it by a file with exactly the loadcell values of `loadCellKalibratie.json`
+  (sensor 1 not calibrated again): the effect is the same as when the file was not there. Read back and
+  compared: equal. What remains on the card: that file (so Patient Meten no longer reads the old file), and
+  next to it `loadcellen_voor_patientMeting.json.bak` with the wrong version, which is only read when the
+  file itself is missing; it can be removed with the card in a pc. The script now puts its handler on once and
+  never takes it away; a run after that left the file unchanged. Nothing else was written: the other folders
+  hold no file of mine (the recording and snapshots of zzz-1 of 2026-11-14 21:57 are the user's own test).
+  What this did show: the server accepts the new name and replaces the file.
+- Seen in passing: the save after Calibrate reaches the server 0.2 to 3.3 s after the click, depending on how
+  busy the server is; and one load of the 4 MB recording did not finish within 90 s during the screenshots
+  (11 s on the next try).
+- Both manuals and both Quickstart Guides follow (the page name, the two calibrations, Calibrate saves, the
+  two new messages); all screenshots made again (112 shots; one script was run again after a fix, one after a load that did not finish; 60 and 33 images for the manuals, 7 and 4 for the Quickstart Guides).

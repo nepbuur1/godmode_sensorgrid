@@ -9,14 +9,24 @@ namespace crt
 {
 	const char GRID_CALFILES_JS[] = R"rawliteral(
     // gridcalfiles.js - de kalibratie als losse bestanden (knoppen in #calFiles, alleen Admin; de
-    // pagina's Patient Meten en Kalibreren laden ze bij het openen zelf: calAutoLoad):
-    //   loadcell-kalibratie    current_state/loadCellKalibratie.json    tarra, schaal, bekend gewicht
+    // pagina's Patient Meten en Grid Kalibreren laden ze bij het openen zelf: calAutoLoad):
     //   sensorgrid-kalibratie  current_state/sensorgridKalibratie.json  auto-kalibratie (knopen,
     //                          versiebytes, log) en de handmatige kalibratie (SumCap, IndivCap)
+    //   loadcell-kalibratie, in twee bestanden (tarra, schaal, bekend gewicht per sensor):
+    //     current_state/loadcellen_voor_gridKalibratie.json  de loadcellen waarmee de sensorgrids
+    //                          worden gekalibreerd (met de 3D-printer); pagina Grid Kalibreren
+    //     current_state/loadcellen_voor_patientMeting.json   de loadcellen bij een patientmeting;
+    //                          pagina Patient Meten
+    //   Tot 2026-11-15 was er een bestand, loadCellKalibratie.json. Zolang een van de twee nieuwe
+    //   er nog niet staat, wordt daarvoor dat oude bestand gelezen (calFetchText); het eerste
+    //   opslaan maakt het nieuwe bestand.
+    // De pagina kent een loadcell-kalibratie tegelijk (sensors[id].lc...): die van het bestand van
+    // de pagina. Bij het openen is de kaart de baas: zonder bruikbaar bestand geldt een loadcell
+    // als niet gekalibreerd (calLcReset), en dan lukt Meting Voorbereiden niet (gridprepare.js).
     // Upload / Download gaan van en naar de pc, Laden / Opslaan van en naar de SD-kaart van de
     // server (/api/sd/..., crt_SdStore.h; Opslaan vervangt het bestand, de vorige versie blijft als
-    // .bak staan). Elk bestand draagt per sensor een tijdstip: lcCalibratedAt = laatste Tare of
-    // Calibrate, calibratedAt = laatste herkalibratie die de module bijwerkte (null = onbekend).
+    // .bak staan). Elk bestand draagt per sensor een tijdstip: lcCalibratedAt = laatste Calibrate,
+    // calibratedAt = laatste herkalibratie die de module bijwerkte (null = onbekend).
     // Een bestand heeft dezelfde velden als de meta (buildMetaState), zodat het met applyMetaState
     // wordt toegepast; alleen de velden van de eigen soort worden overgenomen.
     // Rondenummers (calVer per cirkel, global.calibVersion): de SD-kaart is de baas. Bij elk
@@ -26,18 +36,39 @@ namespace crt
     const CAL_DIR = 'current_state';
     const CAL_LC_FIELDS = ['lcTareOffset', 'lcScale', 'lcKnown', 'lcCalibratedAt'];
     const CAL_GRID_FIELDS = ['calibratedAt', 'pwl', 'calVer', 'calLog', 'indivCaps', 'calGrams', 'maxSumCaptured', 'avResidualNoiseSum'];
+    const CAL_LC_LEGACY = {fileType: 'loadcellKalibratie', sdName: 'loadCellKalibratie.json'};
     const CAL_KINDS = {
-      lc: {
-        label: 'LoadcellKalibratie', word: 'loadcell-kalibratie', fileType: 'loadcellKalibratie',
-        sdName: 'loadCellKalibratie.json', fields: CAL_LC_FIELDS, globals: [],
+      lcGrid: {
+        label: 'Loadcelcal_voor_gridcal', word: 'loadcell-kalibratie voor de gridkalibratie', fileType: 'loadcellKalibratieGrid',
+        sdName: 'loadcellen_voor_gridKalibratie.json', fields: CAL_LC_FIELDS, globals: [], isLc: true,
+        needs: m => 'lcTareOffset' in m && 'lcScale' in m
+      },
+      lcPatient: {
+        label: 'Loadcelcal_voor_patientmeting', word: 'loadcell-kalibratie voor de patiëntmeting', fileType: 'loadcellKalibratiePatient',
+        sdName: 'loadcellen_voor_patientMeting.json', fields: CAL_LC_FIELDS, globals: [], isLc: true,
         needs: m => 'lcTareOffset' in m && 'lcScale' in m
       },
       grid: {
         label: 'SensorgridKalibratie', word: 'sensorgrid-kalibratie', fileType: 'sensorgridKalibratie',
-        sdName: 'sensorgridKalibratie.json', fields: CAL_GRID_FIELDS, globals: ['calibDate', 'calibVersion'],
+        sdName: 'sensorgridKalibratie.json', fields: CAL_GRID_FIELDS, globals: ['calibDate', 'calibVersion'], isLc: false,
         needs: m => Array.isArray(m.pwl)
       }
     };
+    // De loadcell-kalibratie van de pagina: Grid Kalibreren die van de gridkalibratie, anders
+    // (Patient Meten, en de Grid View van de Admin in de samenvattingen) die van de patientmeting.
+    function calPageLcKind() {
+      return umPage === 'kalibreren' ? CAL_KINDS.lcGrid : CAL_KINDS.lcPatient;
+    }
+    // Is fileType dat van soort k? Een loadcell-soort neemt ook het bestand van voor de splitsing.
+    function calIsType(k, fileType) {
+      return fileType === k.fileType || (k.isLc && fileType === CAL_LC_LEGACY.fileType);
+    }
+    // Alle loadcellen niet gekalibreerd (lcIsCalibrated, gridloadcell.js).
+    function calLcReset() {
+      const meta = {global: {}, sensors: {}};
+      SENSOR_IDS.forEach(id => { meta.sensors[id] = {lcTareOffset: 0, lcScale: 1, lcCalibratedAt: null}; });
+      applyMetaState(meta);
+    }
 
     // De kalibratie van deze soort uit de pagina, in de vorm van het bestand.
     function calBuild(k) {
@@ -57,12 +88,12 @@ namespace crt
 
     // '' als obj een bestand van soort k is, anders wat er mis mee is.
     function calProblem(k, obj) {
-      const no = 'Dit is geen ' + k.word + 'bestand';
+      const no = 'Dit is geen bestand met de ' + k.word;
       if (Array.isArray(obj)) return no + ': het is een recording of een snapshot-serie.';
       if (!obj || typeof obj !== 'object') return no + '.';
-      if (obj.fileType !== k.fileType) {
-        const other = Object.values(CAL_KINDS).find(x => x.fileType === obj.fileType);
-        if (other) return no + ': het is een ' + other.word + 'bestand. Gebruik de knoppen van ' + other.label + '.';
+      if (!calIsType(k, obj.fileType)) {
+        const other = Object.values(CAL_KINDS).find(x => calIsType(x, obj.fileType));
+        if (other) return no + ': het is een bestand met de ' + other.word + '. Gebruik de knoppen van ' + other.label + '.';
         if (obj.global && obj.sensors) return no + ': het lijkt een meta-bestand. Gebruik Upload Meta.';
         return no + '.';
       }
@@ -91,9 +122,10 @@ namespace crt
     function calSummary(k) {
       return SENSOR_IDS.map(id => {
         const s = sensors[id];
-        if (k === CAL_KINDS.lc) {
+        if (k.isLc) {
+          if (!lcIsCalibrated(s)) return 'Sensor ' + id + ': loadcell niet gekalibreerd';
           return 'Sensor ' + id + ': tarra ' + Math.round(s.lcTareOffset) + ', schaal ' + (Math.round(s.lcScale * 1000) / 1000) +
-            ', laatste Tare of Calibrate: ' + calWhen(s.lcCalAt);
+            ', laatste Calibrate: ' + calWhen(s.lcCalAt);
         }
         const n = (s.pwl || []).filter(p => Array.isArray(p) && p.length >= 2).length;
         return 'Sensor ' + id + ': ' + n + ' cirkels gekalibreerd, laatste herkalibratie: ' + calWhen(s.calAt);
@@ -104,13 +136,15 @@ namespace crt
       calSummary(k).forEach(t => ul.appendChild(miEl('li', '', t)));
     }
 
-    // Een bestand (tekst) toepassen; source = 'pc' | 'sd'.
-    function calLoadText(k, text, source) {
+    // Een bestand (tekst) toepassen; source = 'pc' | 'sd'. legacy: het kwam uit het bestand van voor
+    // de splitsing van de loadcell-kalibratie.
+    function calLoadText(k, text, source, legacy) {
       let obj;
       try { obj = JSON.parse(text); } catch (e) { obj = undefined; }
       const problem = calProblem(k, obj);
       if (problem) { sdMessage(k.label + ' niet geladen', problem); return; }
       try {
+        if (k.isLc) calLcReset();   // een sensor die niet in het bestand staat, is niet gekalibreerd
         calApply(k, obj);
       } catch (e) {
         sdMessage(k.label + ' niet geladen', 'Het bestand kon niet worden toegepast: ' + e.message);
@@ -118,6 +152,7 @@ namespace crt
       }
       const box = miOpen(k.label + ' geladen');
       box.appendChild(miEl('p', '', 'De ' + k.word + ' is geladen van ' + (source === 'sd' ? 'de SD-kaart' : 'de pc') +
+        (legacy ? ' (uit ' + CAL_LC_LEGACY.sdName + ', het bestand van voor de splitsing: ' + k.sdName + ' staat er nog niet)' : '') +
         ' en geldt nu in deze browser:'));
       calShowSummary(box, k);
       miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
@@ -148,7 +183,7 @@ namespace crt
       const box = miOpen('Opslaan ' + k.label);
       box.appendChild(miEl('p', '', 'Dit vervangt ' + k.sdName + ' op de SD-kaart door de ' + k.word + ' van deze browser:'));
       calShowSummary(box, k);
-      if (k === CAL_KINDS.grid) {
+      if (!k.isLc) {
         box.appendChild(miEl('p', '', 'De rondenummers worden bij het opslaan bepaald: een cirkel waarvan de kalibratie ' +
           'verschilt van wat nu op de kaart staat, krijgt het volgende rondenummer.'));
       }
@@ -213,7 +248,7 @@ namespace crt
         SENSOR_IDS.forEach(id => { if (!moduleIds.includes(id) && card.sensors[id]) next.sensors[id] = card.sensors[id]; });
       }
       // zonder bestand op de kaart is er niets om tegen te nummeren: dan gelden de nummers van de browser
-      const rounds = (k === CAL_KINDS.grid && card) ? calNumberRounds(next, card) : '';
+      const rounds = (!k.isLc && card) ? calNumberRounds(next, card) : '';
       const fd = new FormData();
       fd.append('file', new Blob([JSON.stringify(next, null, 2)], {type: 'application/json'}), k.sdName);
       const r = await sdFetchJson('/api/sd/save?path=' + encodeURIComponent(CAL_DIR + '/' + k.sdName), {method: 'POST', body: fd});
@@ -224,14 +259,15 @@ namespace crt
 
     // Na een Herkalibreer druksensoren die de kalibratie wijzigde (acRunRecalibrate); moduleIds =
     // de sensoren waarin een cirkel is bijgewerkt.
-    // Onderzoeker: de loadcell- en de sensorgrid-kalibratie van die sensoren gaan meteen naar de
-    // SD-kaart (de andere sensoren blijven daar zoals ze zijn), met een melding van de uitkomst.
+    // Onderzoeker: de loadcell-kalibratie voor de gridkalibratie en de sensorgrid-kalibratie van die
+    // sensoren gaan meteen naar de SD-kaart (de andere sensoren blijven daar zoals ze zijn), met
+    // een melding van de uitkomst.
     // Admin: niets automatisch, alleen een herinnering.
     async function calAfterRecalib(moduleIds) {
       if (isAdmin) {
         const box = miOpen('Herinnering');
         box.appendChild(miEl('p', '', 'Voor de admin-rol wordt na herkalibratie niet automatisch Opslaan SensorgridKalibratie ' +
-          'en Opslaan LoadCellKalibratie uitgevoerd.'));
+          'en Opslaan ' + CAL_KINDS.lcGrid.label + ' uitgevoerd.'));
         box.appendChild(miEl('p', 'pid-note', '(klik op deze dialog om hem te sluiten)'));
         box.parentNode.onclick = miClose;
         return;
@@ -240,7 +276,7 @@ namespace crt
       const box = miOpen('Kalibratie opslaan');
       box.appendChild(miEl('p', '', 'Bezig met opslaan van de kalibratie op de SD-kaart...'));
       const done = [], failed = [];
-      for (const k of [CAL_KINDS.lc, CAL_KINDS.grid]) {
+      for (const k of [CAL_KINDS.lcGrid, CAL_KINDS.grid]) {
         const r = await calSaveToCard(k, moduleIds);
         if (r.error) failed.push(k.label + ': ' + r.error);
         else done.push(k.label + (r.rounds ? ' (' + r.rounds + ')' : ''));
@@ -261,15 +297,39 @@ namespace crt
       miButton(res.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
     }
 
+    // Calibrate van een loadcell (lcCalibrate, gridloadcell.js). Een Onderzoeker op Patient Meten of
+    // Grid Kalibreren: de kalibratie van die ene loadcell gaat meteen naar het bestand van de
+    // pagina op de SD-kaart; de andere sensoren blijven daar zoals ze zijn. Een Admin gebruikt de
+    // knoppen.
+    async function calAfterLcCalibrate(id) {
+      if (userRole !== ROLE_ONDERZOEKER || userMode !== 'meten') return;
+      const r = await calSaveToCard(calPageLcKind(), [id]);
+      if (r.error) {
+        sdMessage('Loadcell-kalibratie niet opgeslagen', 'De kalibratie van de loadcell van sensor ' + id +
+          ' kon niet op de SD-kaart worden gezet: ' + r.error + ' Ze geldt nu alleen in deze browser, tot de pagina opnieuw wordt geopend.');
+        return;
+      }
+      flashPopup('btnLcCal' + id, 'opgeslagen op de SD-kaart', 1500);
+    }
+
     // Het bestand van soort k van de SD-kaart: {text}, of {error, missing} (missing = het bestand
-    // staat er niet). Na CAL_FETCH_MS zonder antwoord geldt het als geen verbinding.
+    // staat er niet). Voor een loadcell-soort waarvan het bestand er nog niet staat: het bestand
+    // van voor de splitsing ({text, legacy: true}). Na CAL_FETCH_MS zonder antwoord geldt het als
+    // geen verbinding.
     const CAL_FETCH_MS = 15000;
     async function calFetchText(k) {
+      const r = await calFetchName(k.sdName);
+      if (!r.missing || !k.isLc) return r;
+      const old = await calFetchName(CAL_LC_LEGACY.sdName);
+      if (old.text) return {text: old.text, legacy: true};
+      return old.missing ? r : old;
+    }
+    async function calFetchName(name) {
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), CAL_FETCH_MS);
       try {
-        const r = await fetch('/api/sd/file?path=' + encodeURIComponent(CAL_DIR + '/' + k.sdName), {signal: ac.signal});
-        if (r.status === 404) return {error: 'Er staat nog geen ' + k.sdName + ' op de SD-kaart.', missing: true};
+        const r = await fetch('/api/sd/file?path=' + encodeURIComponent(CAL_DIR + '/' + name), {signal: ac.signal});
+        if (r.status === 404) return {error: 'Er staat nog geen ' + name + ' op de SD-kaart.', missing: true};
         if (!r.ok) {
           const j = await r.json().catch(() => null);
           return {error: (j && j.error) || ('Fout ' + r.status + ' van de server.')};
@@ -290,15 +350,20 @@ namespace crt
         return;
       }
       miClose();
-      calLoadText(k, r.text, 'sd');
+      calLoadText(k, r.text, 'sd', r.legacy === true);
     }
 
-    // Patient Meten en Kalibreren (userMode 'meten', elke rol): bij het openen van de pagina eerst
-    // de sensorgrid- en de loadcell-kalibratie van de SD-kaart laden, zoals de knoppen Laden van de
-    // Admin, maar zonder dialoog als het lukt. done() als het klaar is, ook na een fout: pas dan
-    // haalt de pagina live metingen op. Wat niet lukt wordt gemeld; voor die soort blijft dan de
-    // kalibratie van deze browser gelden. Onder de controls komt de knop "Kalibratie Details"
-    // (calAutoInfo): per sensor wat er van de kaart kwam.
+    // Patient Meten en Grid Kalibreren (userMode 'meten', elke rol): bij het openen van de pagina
+    // eerst de sensorgrid-kalibratie en de loadcell-kalibratie van de pagina (calPageLcKind) van de
+    // SD-kaart laden, zoals de knoppen Laden van de Admin, maar zonder dialoog als het lukt. done()
+    // als het klaar is, ook na een fout: pas dan haalt de pagina live metingen op.
+    // Sensorgrid-kalibratie die niet geladen kan worden: gemeld, en dan blijft die van deze browser
+    // gelden. Loadcell-kalibratie: de kaart is de baas. Staat het bestand er nog niet (en het oude
+    // ook niet), dan is dat geen fout: de loadcellen zijn dan niet gekalibreerd. Lukt het lezen
+    // niet, dan wordt dat gemeld en gelden ze ook als niet gekalibreerd; wat de browser nog had,
+    // kan van de andere pagina zijn.
+    // Onder de controls komt de knop "Kalibratie Details" (calAutoInfo): per sensor wat er van de
+    // kaart kwam.
     // Op de Grid View (Admin) wordt niets automatisch geladen; de knop toont daar de kalibratie
     // die in de browser geldt.
     // calAutoResult: null = niet van toepassing of nog bezig, anders de lijst met wat mislukte.
@@ -310,8 +375,15 @@ namespace crt
         return;
       }
       const failed = [], loaded = [];
-      for (const k of [CAL_KINDS.grid, CAL_KINDS.lc]) {
+      for (const k of [CAL_KINDS.grid, calPageLcKind()]) {
         const r = await calFetchText(k);
+        if (k.isLc) {
+          try { calLcReset(); } catch (e) {}
+          if (r.missing) {
+            loaded.push({k: k, savedAt: null, note: 'staat nog niet op de SD-kaart', lines: calSummary(k)});
+            continue;
+          }
+        }
         let why = r.error || '';
         if (!why) {
           let obj;
@@ -321,7 +393,8 @@ namespace crt
             try {
               calApply(k, obj);
               // lines: wat er nu van de kaart geldt (later kan de pagina het nog wijzigen)
-              loaded.push({k: k, savedAt: typeof obj.savedAt === 'string' ? obj.savedAt : null, lines: calSummary(k)});
+              loaded.push({k: k, savedAt: typeof obj.savedAt === 'string' ? obj.savedAt : null,
+                note: r.legacy ? 'uit ' + CAL_LC_LEGACY.sdName + ', het bestand van voor de splitsing' : '', lines: calSummary(k)});
             } catch (e) { why = 'Het bestand kon niet worden toegepast: ' + e.message; }
           }
         }
@@ -335,8 +408,8 @@ namespace crt
       box.appendChild(miEl('p', '', 'Bij het openen van deze pagina kon de kalibratie niet van de SD-kaart worden geladen:'));
       const ul = box.appendChild(miEl('ul', 'cal-summary'));
       failed.forEach(t => ul.appendChild(miEl('li', '', t)));
-      box.appendChild(miEl('p', '', 'Daarvoor geldt nu de kalibratie die in deze browser staat; die kan verouderd zijn. ' +
-        'Meld dit aan een Admin.'));
+      box.appendChild(miEl('p', '', 'Voor de sensorgrid-kalibratie geldt dan de kalibratie die in deze browser staat; die kan verouderd zijn. ' +
+        'Een loadcell geldt dan als niet gekalibreerd. Meld dit aan een Admin.'));
       miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
     }
 
@@ -355,8 +428,8 @@ namespace crt
           const box = miOpen('Kalibratie in deze browser');
           box.appendChild(miEl('p', '', 'Op de Grid View wordt de kalibratie niet automatisch van de SD-kaart geladen. ' +
             'In deze browser geldt nu:'));
-          [CAL_KINDS.grid, CAL_KINDS.lc].forEach(k => {
-            box.appendChild(miEl('p', '', k.label));
+          [[CAL_KINDS.grid, CAL_KINDS.grid.label], [CAL_KINDS.lcPatient, 'Loadcell-kalibratie']].forEach(([k, label]) => {
+            box.appendChild(miEl('p', '', label));
             calShowSummary(box, k);
           });
           miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
@@ -365,7 +438,8 @@ namespace crt
         const box = miOpen('Kalibratie van de SD-kaart');
         if (loaded.length > 0) box.appendChild(miEl('p', '', 'Bij het openen van deze pagina geladen van de SD-kaart:'));
         loaded.forEach(x => {
-          box.appendChild(miEl('p', '', x.k.label + ' (op de kaart gezet: ' + calWhen(x.savedAt) + ')'));
+          box.appendChild(miEl('p', '', x.k.label + ' (' + (x.savedAt || !x.note ? 'op de kaart gezet: ' + calWhen(x.savedAt) : '') +
+            (x.savedAt && x.note ? '; ' : '') + (x.note || '') + ')'));
           const ul = box.appendChild(miEl('ul', 'cal-summary'));
           x.lines.forEach(s => ul.appendChild(miEl('li', '', s)));
         });

@@ -24,6 +24,114 @@ namespace crt
       SENSOR_IDS.forEach(function(id) { o[id] = sensors[id].offsets; });
       return o;
     }
+    // ---- Recording-snapshots ----
+    // De snapshots die tijdens deze opname zijn gemaakt, oplopend in de tijd. Van zo'n snapshot
+    // hoort bij de recording alleen het nummer van de meting (de index in recFrames) waarop hij is
+    // gemaakt en zijn notitie; de waarden staan al in de recording. Ze gaan mee in het bestand
+    // (meta.recordingSnapshots, metaAppendForExport in grid.html) en komen terug bij het laden.
+    //   {index, snap}: tijdens deze opname gemaakt; snap is de snapshot in snapFrames (gridsnapshot.js),
+    //                  daar staat de notitie, die dus nog kan veranderen
+    //   {index, note}: uit een geladen bestand
+    // De snapshots zelf (snapFrames) blijven daarnaast bestaan en zijn apart op te slaan en te laden.
+    var recSnaps = [];
+    // De recording-snapshot waar de navigatie het laatst naartoe sprong (-1 = geen); alleen nodig om
+    // twee snapshots op dezelfde meting uit elkaar te houden.
+    var recSnapCur = -1;
+    function recSnapNote(r) {
+      const n = r.snap ? r.snap.note : r.note;
+      return typeof n === 'string' ? n : '';
+    }
+    // Een snapshot (snapTake) tijdens een opname of een pauze daarin hoort bij de recording.
+    // fromFrame: de snapshot komt van de knop op een sensor, in de meting die hierna aan de opname
+    // wordt toegevoegd (applyFrame in grid.html); anders hoort hij bij de laatst opgenomen meting.
+    function recSnapAdd(snap, fromFrame) {
+      if (recState !== 'recording' && recState !== 'paused') return;
+      const index = Math.max(0, (fromFrame && recState === 'recording') ? recFrames.length : recFrames.length - 1);
+      recSnaps.push({index: index, snap: snap});
+      miContentChanged(MI_REC);
+      recUpdateInfo();
+    }
+    // Clear Snapshots: de snapshots van deze opname zijn weg; die uit een geladen bestand horen bij
+    // dat bestand en blijven.
+    function recSnapsDropLive() {
+      if (!recSnaps.some(function(r) { return !!r.snap; })) return;
+      recSnaps = recSnaps.filter(function(r) { return !r.snap; });
+      recSnapCur = -1;
+      recUpdateInfo();
+      updateRecChart();
+    }
+    // Voor het bestand: [{index, note}], note alleen als die er is.
+    function recSnapsExport() {
+      return recSnaps.filter(function(r) { return r.index >= 0 && r.index < recFrames.length; }).map(function(r) {
+        const n = recSnapNote(r);
+        return n ? {index: r.index, note: n} : {index: r.index};
+      });
+    }
+    function recSnapSig() { return JSON.stringify(recSnapsExport()); }
+    // Uit de meta van een geladen bestand; wat niet bij deze recording kan horen, vervalt.
+    function recSnapsFromMeta(meta, nFrames) {
+      const list = (meta && Array.isArray(meta.recordingSnapshots)) ? meta.recordingSnapshots : [];
+      return list.filter(function(x) { return x && Number.isInteger(x.index) && x.index >= 0 && x.index < nFrames; })
+        .map(function(x) { return (typeof x.note === 'string' && x.note) ? {index: x.index, note: x.note.slice(0, 200)} : {index: x.index}; })
+        .sort(function(a, b) { return a.index - b.index; });
+    }
+    // true als elke snapshot op de pagina een snapshot van de huidige recording is, en die recording
+    // met precies deze snapshots en notities is opgeslagen of gedownload (MI_REC.snapSig, gezet bij
+    // het maken van het bestand). Dan gaat er met de snapshots niets verloren (snapUnsaved,
+    // gridusermode.js).
+    function snapsInSavedRec() {
+      if (snapFrames.length === 0 || recFrames.length === 0) return false;
+      if (!MI_REC.downloaded && !MI_REC.sdName) return false;
+      if (MI_REC.snapSig !== recSnapSig()) return false;
+      return snapFrames.every(function(f) { return recSnaps.some(function(r) { return r.snap === f && r.index < recFrames.length; }); });
+    }
+    // Het nummer (in recSnaps) van de snapshot op de getoonde meting, of -1.
+    function recSnapAt(shown) {
+      if (recSnapCur >= 0 && recSnapCur < recSnaps.length && recSnaps[recSnapCur].index === shown) return recSnapCur;
+      return recSnaps.findIndex(function(r) { return r.index === shown; });
+    }
+    // Navigatie in de balk onder de grafiek: 'first' | 'back' | 'forward' | 'last'. De recording
+    // wordt gepauzeerd en springt naar de meting van die snapshot.
+    function recSnapGoto(which) {
+      if (recSnaps.length === 0 || (recState !== 'playing' && recState !== 'playpaused')) return;
+      const shown = Math.max(0, playIdx - 1);   // in pauze wordt meting playIdx - 1 getoond (pollLoop)
+      const cur = recSnapAt(shown);
+      let k = -1;
+      if (which === 'first') k = 0;
+      else if (which === 'last') k = recSnaps.length - 1;
+      else if (which === 'forward') k = cur >= 0 ? cur + 1 : recSnaps.findIndex(function(r) { return r.index > shown; });
+      else if (cur >= 0) k = cur - 1;
+      else for (let i = 0; i < recSnaps.length; i++) if (recSnaps[i].index < shown) k = i;
+      if (k < 0 || k >= recSnaps.length) return;
+      if (recState === 'playing') recPlayPause();
+      recSnapCur = k;
+      playIdx = recSnaps[k].index + 1;
+      recUpdateInfo();
+      recShowFrame(playIdx - 1);
+      updateRecChart();
+    }
+    // De balk onder de grafiek: er zolang een recording wordt afgespeeld, ook als die geen
+    // snapshots heeft (dan staat dat er).
+    function recSnapUpdateUI() {
+      const row = document.getElementById('recSnapRow');
+      if (!row) return;
+      const show = (recState === 'playing' || recState === 'playpaused') && recFrames.length > 0;
+      row.style.display = show ? 'flex' : 'none';
+      if (!show) return;
+      const n = recSnaps.length;
+      const shown = Math.max(0, playIdx - 1);
+      const cur = recSnapAt(shown);
+      const set = function(id, text) { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; };
+      set('recSnapCount', n === 0 ? 'Deze recording heeft geen snapshots.' : 'Snapshots in deze recording: ' + n);
+      document.getElementById('recSnapNav').style.display = n === 0 ? 'none' : 'inline-flex';
+      document.getElementById('btnRsBack').disabled = cur >= 0 ? cur === 0 : !recSnaps.some(function(r) { return r.index < shown; });
+      document.getElementById('btnRsFwd').disabled = cur >= 0 ? cur === n - 1 : !recSnaps.some(function(r) { return r.index > shown; });
+      document.getElementById('btnRsFirst').disabled = (n === 0 || cur === 0);
+      document.getElementById('btnRsLast').disabled = (n === 0 || cur === n - 1);
+      set('recSnapPos', cur >= 0 ? 'Snapshot ' + (cur + 1) + ' van ' + n : '');
+      set('recSnapNote', cur >= 0 ? 'Notitie: ' + (recSnapNote(recSnaps[cur]) || '(geen notitie)') : '');
+    }
+
     function recExportTag() {
       return recordingTag || {kind: 'normal', calibratedAt: null, tool: 'web', version: 1};
     }
@@ -52,8 +160,11 @@ namespace crt
     // force: zonder de vraag van de pagina Kalibreren (recordAsk, gridusermode.js).
     function recRecord(force) {
       if (!force && recordAsk(() => recRecord(true))) return;
+      snapNewRecording();   // Gebruiker, Onderzoeker: zonder de snapshots van de vorige opname (gridsnapshot.js)
       recFrames = [];
       playIdx = 0;
+      recSnaps = [];
+      recSnapCur = -1;
       recordingTag = null;
       recOffsets = recOffsetsNow();
       miReset(MI_REC);
@@ -75,6 +186,8 @@ namespace crt
     function recClear() {
       recFrames = [];
       playIdx = 0;
+      recSnaps = [];
+      recSnapCur = -1;
       recordingTag = null;
       recOffsets = null;
       miReset(MI_REC);
@@ -203,6 +316,8 @@ namespace crt
         if (snapFrames.length > 0) snapClear();   // na de vraag in miConfirmReplace
         recFrames = data;
         playIdx = 0;
+        recSnaps = recSnapsFromMeta(split.meta, data.length);
+        recSnapCur = -1;
         recordingTag = (split.meta && split.meta.recording && split.meta.recording.kind === 'calibration')
           ? split.meta.recording : null;
         if (split.meta) applyMetaState(split.meta);
@@ -235,9 +350,12 @@ namespace crt
 
     function recUpdateInfo() {
       const el = document.getElementById('recInfo');
-      if (recState === 'recording') el.textContent = 'Recording: ' + recFrames.length + ' frames';
-      else if (recState === 'paused') el.textContent = 'Paused: ' + recFrames.length + ' frames';
-      else if (recState === 'stopped') el.textContent = 'Stopped: ' + recFrames.length + ' frames' + recTagText();
+      // het aantal snapshots dat bij deze recording hoort (recSnaps)
+      const ns = recSnaps.length;
+      const snapText = ns === 0 ? '' : ' \u00b7 ' + ns + (ns === 1 ? ' snapshot' : ' snapshots');
+      if (recState === 'recording') el.textContent = 'Recording: ' + recFrames.length + ' frames' + snapText;
+      else if (recState === 'paused') el.textContent = 'Paused: ' + recFrames.length + ' frames' + snapText;
+      else if (recState === 'stopped') el.textContent = 'Stopped: ' + recFrames.length + ' frames' + snapText + recTagText();
       else if (recState === 'playing') el.textContent = 'Playing: ' + playIdx + '/' + recFrames.length + recTagText();
       else if (recState === 'playpaused') el.textContent = 'Paused: ' + playIdx + '/' + recFrames.length + recTagText();
       else el.textContent = 'Ready';
@@ -248,6 +366,7 @@ namespace crt
       var show = (recState === 'playing' || recState === 'playpaused');
       document.getElementById('recSliderRow').style.display = show ? 'block' : 'none';
       if (show) { sl.max = Math.max(0, recFrames.length - 1); sl.value = playIdx; }
+      recSnapUpdateUI();
     }
 
     // ---- Afspelen: zelfde Value Filter als de cirkels, ook voor de loadcell ----

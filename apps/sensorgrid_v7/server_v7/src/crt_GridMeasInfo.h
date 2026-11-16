@@ -17,13 +17,16 @@ namespace crt
     // die eerste krijgt _org (origineel) achter de naam.
     // sdName: naam waaronder deze inhoud op de SD-kaart staat (opgeslagen of daarvandaan geladen),
     // anders null. Opnieuw opslaan onder dezelfde naam kan niet (gridsd.js).
+    // snapSig (alleen recording): de recording-snapshots zoals ze in het laatst gemaakte bestand
+    // staan (recSnapSig, gridrecplay.js); zie snapsInSavedRec.
     // target van de dialogen: 'pc' (Download) of 'sd' (Opslaan op de SD-kaart, gridsd.js).
     const MI_REC = {
       word: 'recording', title: 'Recording downloaden', saveTitle: 'Recording opslaan', infoTitle: 'Recording info',
       anchor: 'btnDownload', saveAnchor: 'btnRecSave',
       info: null, downloaded: false, source: null, orgDone: false, sdName: null,
       fileName: info => 'recording_' + miNamePart(info) + recLocalStamp() + '.json',
-      data: info => metaAppendForExport(recFrames, recExportTag(), info, 'recording'),
+      snapSig: null,
+      data: info => { MI_REC.snapSig = recSnapSig(); return metaAppendForExport(recFrames, recExportTag(), info, 'recording'); },
       ask: target => miAskRecKind(target)
     };
     const MI_SNAP = {
@@ -200,6 +203,12 @@ namespace crt
       const keepId = hadId && (!sd || pidProblem(prev.patientId) === '');
       const box = miOpen(sd ? m.saveTitle : m.title);
       if (type === 'calibration') box.appendChild(miEl('p', '', 'Kalibratiemeting (met de 3D printer)'));
+      // een recording neemt de snapshots mee die tijdens de opname zijn gemaakt (gridrecplay.js)
+      if (m === MI_REC) {
+        const ns = recSnapsExport().length;
+        if (ns > 0) box.appendChild(miEl('p', '', ns === 1 ? 'De snapshot die tijdens deze opname is gemaakt, wordt in de recording bewaard.'
+          : 'De ' + ns + ' snapshots die tijdens deze opname zijn gemaakt, worden in de recording bewaard.')).id = 'miRecSnaps';
+      }
       let field = null;
       if (keepId) {
         box.appendChild(miEl('div', 'pid-out', 'PatientID: ' + prev.patientId + ' (overgenomen)')).id = 'pidKept';
@@ -257,7 +266,7 @@ namespace crt
       const box = miOpen('Weet u het zeker?');
       box.appendChild(miEl('p', '', 'Een ' + (isRec ? 'recording' : 'snapshots') + '-' + verb + ' verwijdert ' +
         (isRec ? 'de huidige serie snapshots.' : 'de huidige recording.') +
-        (other.downloaded || other.sdName ? '' : userMode ? ' Die is nog niet opgeslagen.' : ' Die is nog niet gedownload.')));
+        (other.downloaded || other.sdName || (isRec && snapsInSavedRec()) ? '' : userMode ? ' Die is nog niet opgeslagen.' : ' Die is nog niet gedownload.')));
       const row = box.appendChild(miEl('div', 'mi-buttons'));
       miButton(row, 'Ja', () => { miClose(); then(); });
       miButton(row, 'Afbreken', miClose);
@@ -315,6 +324,7 @@ namespace crt
       if (m === MI_REC) {
         box.appendChild(miEl('div', '', 'Soort: ' + (info.type === 'calibration'
           ? 'kalibratiemeting (met de 3D printer)' : info.type === 'patient' ? 'patient meting' : 'overig')));
+        box.appendChild(miEl('div', '', 'Snapshots in deze recording: ' + recSnapsExport().length));
       }
       box.appendChild(miEl('div', '', info.type === 'patient' ? 'Patient-id: ' + info.patientId
                                                                : 'Geen patient-meting'));

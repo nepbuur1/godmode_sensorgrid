@@ -68,7 +68,7 @@ namespace crt
         <label data-tip="Grijstinten: van middengrijs (laag) naar wit (hoog)."><input type="radio" name="colorized" value="0" onchange="setColorized(false)" checked/> Grays</label>
         <label data-tip="Kleurverloop: grijs, blauw, groen, geel naar rood (hoog)."><input type="radio" name="colorized" value="1" onchange="setColorized(true)"/> Colors</label>
       </fieldset>
-      <fieldset class="ctrl-group hide-snapshots">
+      <fieldset class="ctrl-group hide-snapshots hide-bekijken">
         <legend data-tip="Welke delen van de pagina zichtbaar zijn.">Panels</legend>
         <label class="admin-only"><input type="checkbox" id="pnCal" checked onchange="pnChange()"/> Kalibratie / Meta</label>
         <label class="admin-only"><input type="checkbox" id="pnRec" checked onchange="pnChange()"/> Recording</label>
@@ -125,14 +125,25 @@ namespace crt
       <input type="range" id="recSlider" min="0" max="0" value="0" style="width:100%;" oninput="recSliderChange(this.value)"/>
     </div>
     <canvas id="recChart" width="800" height="250" style="display:none;width:100%;background:#1a1a1a;border-radius:6px;margin:0.3rem 0;"></canvas>
+    <div class="rec-snap-panel" id="recSnapRow" style="display:none;">
+      <span class="rec-snap-info" id="recSnapCount"></span>
+      <span class="rec-snap-nav" id="recSnapNav">
+        <button id="btnRsBack" onclick="recSnapGoto('back')" title="Naar de vorige snapshot van deze recording">Step Back</button>
+        <button id="btnRsFwd" onclick="recSnapGoto('forward')" title="Naar de volgende snapshot van deze recording">Step Forward</button>
+        <button id="btnRsFirst" onclick="recSnapGoto('first')" title="Naar de eerste snapshot van deze recording">Goto First</button>
+        <button id="btnRsLast" onclick="recSnapGoto('last')" title="Naar de laatste snapshot van deze recording">Goto Last</button>
+      </span>
+      <span class="rec-snap-info" id="recSnapPos"></span>
+      <span class="rec-snap-note" id="recSnapNote"></span>
+    </div>
     <div class="ac-panel" id="acResultPanel" style="display:none;"></div>
-    <div class="snapshot-panel">
+    <div class="snapshot-panel hide-bekijken">
       <div class="snapshot-row">
-        <button id="btnSnapshot" class="hide-snapshots" onclick="snapTake()">Snapshot</button>
-        <button id="btnSnapClear" class="hide-snapshots" onclick="snapClear()" disabled>Clear Snapshots</button>
+        <span class="snap-wrap hide-snapshots" data-tip-ms="300"><button id="btnSnapshot" onclick="snapTake()">Snapshot</button></span>
+        <span class="snap-wrap hide-snapshots" data-tip-ms="300"><button id="btnSnapClear" onclick="snapClear()" disabled>Clear Snapshots</button></span>
         <button id="btnSnapDownload" class="hide-snapshots hide-gebruiker" onclick="snapDownload()" disabled>Download</button>
         <button id="btnSnapUpload" class="hide-meten hide-bekijken hide-gebruiker" onclick="miUploadClick(MI_SNAP)">Upload</button>
-        <button id="btnSnapSave" class="hide-snapshots" onclick="miSaveClick(MI_SNAP)" disabled title="Opslaan op de SD-kaart">Opslaan</button>
+        <button id="btnSnapSave" class="hide-meten hide-bekijken hide-snapshots" onclick="miSaveClick(MI_SNAP)" disabled title="Opslaan op de SD-kaart">Opslaan</button>
         <button id="btnSnapLoad" class="hide-meten hide-bekijken" onclick="miLoadClick(MI_SNAP)" title="Laden van de SD-kaart">Laden</button>
         <input type="file" id="snapFileInput" accept=".json" style="display:none" onchange="snapUpload(event)"/>
         <span class="snap-info" id="snapInfo">Snapshots: 0</span>
@@ -154,7 +165,7 @@ namespace crt
       </div>
       <div class="snapshot-row">
         <label for="snapNote" id="snapNoteLbl" class="snap-info">Notitie bij laatste snapshot:</label>
-        <input type="text" id="snapNote" maxlength="200" disabled placeholder="Maak eerst een snapshot" oninput="snapNoteInput(this.value)"/>
+        <span class="snap-wrap snap-note-wrap" data-tip-ms="300"><input type="text" id="snapNote" maxlength="200" disabled placeholder="Maak eerst een snapshot" oninput="snapNoteInput(this.value)"/></span>
       </div>
     </div>
     <div class="sensor-status-bar hide-bekijken hide-snapshots" id="sensorStatusBar"></div>
@@ -175,13 +186,13 @@ namespace crt
           <div class="lc-weight" id="lcWeight1">- g</div>
           <div class="lc-ctrl hide-bekijken hide-snapshots">
             <div class="lc-row lc-tare-row">
-              <button onclick="lcTare(1)">Tare</button>
-              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
+              <button id="btnLcTare1" onclick="lcTare(1)">Tare</button>
             </div>
             <div class="lc-row">
               <label>Known weight (g):</label>
               <input type="text" id="lcKnown1" value="500"/>
-              <button onclick="lcCalibrate(1)">Calibrate</button>
+              <button id="btnLcCal1" onclick="lcCalibrate(1)">Calibrate</button>
+              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
             </div>
           </div>
         </div>
@@ -202,13 +213,13 @@ namespace crt
           <div class="lc-weight" id="lcWeight2">- g</div>
           <div class="lc-ctrl hide-bekijken hide-snapshots">
             <div class="lc-row lc-tare-row">
-              <button onclick="lcTare(2)">Tare</button>
-              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
+              <button id="btnLcTare2" onclick="lcTare(2)">Tare</button>
             </div>
             <div class="lc-row">
               <label>Known weight (g):</label>
               <input type="text" id="lcKnown2" value="500"/>
-              <button onclick="lcCalibrate(2)">Calibrate</button>
+              <button id="btnLcCal2" onclick="lcCalibrate(2)">Calibrate</button>
+              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
             </div>
           </div>
         </div>
@@ -229,13 +240,13 @@ namespace crt
           <div class="lc-weight" id="lcWeight3">- g</div>
           <div class="lc-ctrl hide-bekijken hide-snapshots">
             <div class="lc-row lc-tare-row">
-              <button onclick="lcTare(3)">Tare</button>
-              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
+              <button id="btnLcTare3" onclick="lcTare(3)">Tare</button>
             </div>
             <div class="lc-row">
               <label>Known weight (g):</label>
               <input type="text" id="lcKnown3" value="500"/>
-              <button onclick="lcCalibrate(3)">Calibrate</button>
+              <button id="btnLcCal3" onclick="lcCalibrate(3)">Calibrate</button>
+              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
             </div>
           </div>
         </div>
@@ -256,13 +267,13 @@ namespace crt
           <div class="lc-weight" id="lcWeight4">- g</div>
           <div class="lc-ctrl hide-bekijken hide-snapshots">
             <div class="lc-row lc-tare-row">
-              <button onclick="lcTare(4)">Tare</button>
-              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
+              <button id="btnLcTare4" onclick="lcTare(4)">Tare</button>
             </div>
             <div class="lc-row">
               <label>Known weight (g):</label>
               <input type="text" id="lcKnown4" value="500"/>
-              <button onclick="lcCalibrate(4)">Calibrate</button>
+              <button id="btnLcCal4" onclick="lcCalibrate(4)">Calibrate</button>
+              <button class="lc-help" onclick="lcHelp()" title="Hoe kalibreer ik de loadcell?">?</button>
             </div>
           </div>
         </div>
@@ -352,7 +363,7 @@ namespace crt
         lcKnownEl: document.getElementById("lcKnown" + id),
         lcTareOffset: 0,
         lcScale: 1,
-        lcCalAt: null,   // ISO-tijd van de laatste Tare of Calibrate (null = onbekend)
+        lcCalAt: null,   // ISO-tijd van de laatste Calibrate (null = onbekend; lcIsCalibrated, gridloadcell.js)
         lcVisible: false,
         lcLastRaw: 0,
         lcRawHist: [],
@@ -1087,6 +1098,9 @@ namespace crt
       if (fileType === "recording" && recOffsets) SENSOR_IDS.forEach(id => { meta.sensors[id].offsets = recOffsets[id] || null; });
       if (fileType) meta.fileType = fileType;
       if (recording) meta.recording = recording;
+      // de snapshots die tijdens de opname zijn gemaakt: het nummer van de meting en de notitie
+      // (recSnapsExport, gridrecplay.js)
+      if (fileType === "recording") { const rs = recSnapsExport(); if (rs.length > 0) meta.recordingSnapshots = rs; }
       if (measurement) meta.measurement = measurement;
       return frames.concat([{ __meta__: meta }]);
     }
@@ -1191,7 +1205,7 @@ namespace crt
         updateLoadcell(data.id, data.hasLoadcell, data.loadcellRaw, data.loadcellGram);
         if (data.snapshotRequested) snapshotTriggered = true;
       }
-      if (snapshotTriggered) snapTake();
+      if (snapshotTriggered) snapTake(true);
     }
 
     async function fetchAll() {

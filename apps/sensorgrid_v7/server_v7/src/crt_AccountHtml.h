@@ -82,10 +82,12 @@ namespace crt
     const USER_MODES = [
       {mode: 'meten', nav: 'Patient Meten', home: 'Patient Meten'},
       {mode: 'bekijken', nav: 'Meting Bekijken', home: 'Meting Bekijken'},
-      {mode: 'snapshots', nav: 'Snapshots Bekijken', home: 'Snapshots bekijken'},
-      {mode: 'kalibreren', nav: 'Kalibreren', home: 'Kalibreren', base: 'meten', minRole: 1}
+      // Snapshots Bekijken is er voorlopig niet (off, 2026-11-14): snapshots worden met de recording
+      // bewaard en daar teruggekeken; apart opslaan en bekijken doet alleen een Admin, in de Grid View.
+      {mode: 'snapshots', nav: 'Snapshots Bekijken', home: 'Snapshots bekijken', off: true},
+      {mode: 'kalibreren', nav: 'Grid Kalibreren', home: 'Grid Kalibreren', base: 'meten', minRole: 1}
     ];
-    function accModes(role) { return USER_MODES.filter(u => role >= (u.minRole || 0)); }
+    function accModes(role) { return USER_MODES.filter(u => !u.off && role >= (u.minRole || 0)); }
     function accIsUserMode(m, role) { return accModes(role).some(u => u.mode === m); }
     // Gebruikersmodus voor deze rol uit ?mode=, anders de laatst gekozen (localStorage); null als
     // er geen is.

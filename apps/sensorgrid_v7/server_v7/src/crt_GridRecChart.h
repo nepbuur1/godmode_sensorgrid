@@ -457,6 +457,25 @@ namespace crt
       ctx.fillText('Frame 0', lMarginL, lMarginT + lPlotH + 5);
       ctx.fillText('Frame ' + (vals.length - 1), lMarginL + lPlotW, lMarginT + lPlotH + 5);
 
+      // Recording-snapshots (recSnaps, gridrecplay.js): een rood streepje op de x-as, op de meting
+      // waarop de snapshot is gemaakt; dat van de getoonde meting is langer en dikker.
+      const snapNow = recSnapAt(pi);
+      const snapTicks = [];
+      function snapTick(x, yAxis, cur) {
+        ctx.strokeStyle = '#ff3b30';
+        ctx.lineWidth = cur ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(x, yAxis - (cur ? 18 : 10));
+        ctx.lineTo(x, yAxis + 4);
+        ctx.stroke();
+      }
+      recSnaps.forEach(function(r, k) {
+        if (r.index >= vals.length) return;
+        const x = lMarginL + (vals.length > 1 ? r.index / (vals.length - 1) * lPlotW : lPlotW / 2);
+        snapTick(x, lMarginT + lPlotH, k === snapNow);
+        snapTicks.push({index: r.index, x: x, cur: k === snapNow, zoomX: null});
+      });
+
       // === RIGHT FIGURE (zoomed) ===
       const rLeft = splitX + gap;
       const rMarginL = 5, rMarginR = 10, rMarginT2 = lMarginT, rMarginB2 = lMarginB;
@@ -489,7 +508,7 @@ namespace crt
 
       // Store layout for hit testing
       recChartLayout = { lMarginL, lPlotW, rOriginX, rPlotW, xMinF, xMaxF, tickMin, tickMax, step, singleY, lcTickMax,
-                         clipping, clipLo: recClipLo, clipHi: recClipHi };
+                         clipping, clipLo: recClipLo, clipHi: recClipHi, snapTicks };
 
       ctx.save();
       ctx.beginPath();
@@ -523,6 +542,13 @@ namespace crt
       }
       ctx.stroke();
       ctx.restore();
+
+      // de streepjes van de recording-snapshots die binnen het ingezoomde stuk vallen
+      snapTicks.forEach(function(st) {
+        if (xMaxF === xMinF || st.index < xMinF || st.index > xMaxF) return;
+        st.zoomX = rOriginX + (st.index - xMinF) / (xMaxF - xMinF) * rPlotW;
+        snapTick(st.zoomX, rMarginT2 + rPlotH, st.cur);
+      });
 
       // Yellow dot on the green loadcell curve (centred, like the white dot).
       if (drawLc) {
