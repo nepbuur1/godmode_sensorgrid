@@ -172,10 +172,23 @@ namespace crt
 			}
 		}
 
-		// Mounted? Otherwise retries now and then, so a card inserted later is found too.
+		// Is there a card that can be used right now? Every handler asks this before it touches a file.
+		//  - Mounted: the card is asked whether it still answers (SdCard::isResponding). A card
+		//    that was taken out and put back (to copy new manuals onto it, say) does not: then
+		//    it is unmounted and mounted again at once, so the swap needs no restart of the
+		//    server, and what FAT remembered of the card as it was is dropped.
+		//  - Not mounted: retries now and then, so a card inserted later is found too.
+		// No file is open at this point: the WebServer handles one request at a time, and a save
+		// asks this before it opens its file.
 		bool ensureMounted()
 		{
-			if (card.isMounted()) return true;
+			if (card.isMounted())
+			{
+				if (card.isResponding()) return true;
+				ESP_LOGW("SdStore", "SD card does not answer any more (taken out?): mounting again");
+				card.unmount();
+				mountTried = false;   // look for a card at once, not after the interval
+			}
 			if (mountTried && millis() - lastMountTryMs < REMOUNT_INTERVAL_MS) return false;
 			mountTried = true;
 			lastMountTryMs = millis();

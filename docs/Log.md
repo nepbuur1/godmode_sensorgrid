@@ -2261,3 +2261,92 @@ last one breaks the preparation off).
   (11 s on the next try).
 - Both manuals and both Quickstart Guides follow (the page name, the two calibrations, Calibrate saves, the
   two new messages); all screenshots made again (112 shots; one script was run again after a fix, one after a load that did not finish; 60 and 33 images for the manuals, 7 and 4 for the Quickstart Guides).
+
+### Algemene Instellingen: one loadcell for all sensor grids, or not (2026-11-17)
+The user: next to "Accounts Beheren" in the dropdown of the administrator an option "Algemene Instellingen". Its
+page shows one group of radio buttons for now: "Alle sensorgrids worden gekalibreerd met dezelfde loadcell" and
+"Elke sensorgrid kan gekalibreerd zijn met een andere loadcell.", with a ? that explains: "Als alle sensorgrids
+worden gekalibreerd met dezelfde loadcell, dan wordt de laatste loadcellkalibratie van een sensor tijdens
+sensorgridkalibratie automatisch overgenomen naar de loadcellkalibratiewaarden voor de overige sensoren tbv
+sensorgridkalibratie." Enforcing: in the second case everything stays as it is; in the first case a loadcell
+calibration of one sensor on the page Grid Kalibreren is saved for the other sensors too, and that page shows
+a popup warning when several sensors are connected at the same time (text given by the user).
+- Built: `crt_SettingsStore.h` (new; NVS namespace `settings`, key `sameGridLc`); in `crt_AccountWeb.h` the
+  page `/algemene_instellingen` (Admin) and `GET` / `POST /api/settings`; in `crt_AccountHtml.h` the page
+  itself and the link in the user menu; in `gridcalfiles.js` `calLoadSettings`, `calCopyLc`, `calMultiCheck`
+  and the changed `calAfterLcCalibrate`. See *General settings* and *Calibration files* in the developer
+  document.
+- Choices of mine, reported to the user:
+  - **Kept in NVS, not on the SD card**, like the accounts: the setting says something about the measuring
+    system (how many modified printers), not about a card.
+  - **The state while nothing was chosen is the second choice** (each sensor grid its own loadcell), because
+    the user wrote that in that case the behaviour stays as it is. Nothing changes until an Admin chooses.
+  - **A choice is saved at once**, without a button Opslaan; the page says "Opgeslagen." or why not.
+  - **The ? shows the explanation in the page** (and hides it again), not in a popup: the account pages have
+    no popups.
+  - **Taken over at a Calibrate**: tare, scale, known weight and time, for the other three sensors, in the
+    loadcell file for the grid calibration. An existing file in which the sensors differ is not changed when
+    the page opens, only at the next Calibrate.
+  - **The warning** comes when at least two sensors send measurements; once, and again after 5 s with at most
+    one sensor (so a sensor that drops out for a moment does not bring it back); never over another dialog.
+    It only warns; it does not stop a recording or a calibration.
+  - The page asks for the setting when it opens and again at every Calibrate, so a change by the Admin works
+    without reopening the page. When the server does not answer, the Calibrate is saved for that sensor only
+    and a dialog says so.
+  - Patient Meten and the Grid View of the Admin do not look at the setting. Kalibratie Details on Grid
+    Kalibreren shows it, and the "?" of the loadcell mentions it.
+- Verified:
+  - Headless Edge: 1681 checks in 47 runs, all passed. New `test_p21` (39 checks) and a test of the page itself against a mocked server
+    (`test_settings`, 15 checks: the menu, the two choices, the ?, saving, a refusing server, no connection).
+  - On the device, with a temporary build in which an Onderzoeker could change the setting (there is no
+    Admin test account): the first read gives false (nothing stored yet); POST 1 gives true; an invalid
+    value gives 400; a Gebruiker gets 403; after a restart of the device (reset through the serial port)
+    the setting is still true. With the setting really true (13 checks, live data staged, saves answered in
+    the browser): Grid Kalibreren warns with four sensors and not with one, warns again when a second sensor
+    comes in after a while, a Calibrate of sensor 2 sends a file with the same values for all four sensors
+    and says "voor alle sensoren"; Patient Meten does not warn and saves one sensor.
+  - Then the setting was put back to false and the real build flashed (no TEMPORARY line left): an
+    Onderzoeker gets 403 and the setting stays false; without a login 401; the menu of an Onderzoeker has no
+    Algemene Instellingen and its address ends on Home; the pages behave as before (11 checks). All 25 served
+    files equal the source. The card was not written (the times of the files are those of 2026-11-16, when
+    the user calibrated himself).
+  - Not verified: the page Algemene Instellingen opened on the device as an Admin, and its link in the menu
+    there (only in the test page), and real sensors.
+- The Onderzoeker manual and its Quickstart Guide follow (one printer or several, the warning, where the
+  choice is shown); two new screenshots, made with the setting staged in the browser.
+
+### SD card taken out and put back: no restart needed any more (2026-11-17)
+The user noticed: after taking the card out, updating the manuals on it and putting it back, the website said
+for a manual that the card was not there; after a reboot of the microcontroller (and connecting and logging in
+again) it worked. He asked how that could be, and after my explanation asked to build the fix.
+- Cause (read from the code, then reproduced as far as possible, see below): `SdCard::isMounted()` only says
+  that the card was initialised once (`card != nullptr`), and nothing ever unmounted. A card that was out has
+  lost its power and its initialisation; the server went on sending read commands, which all failed. The
+  retry every 5 s only ran when no card was mounted, so it never came into play.
+- Built: `SdCard::isResponding()` in `apps/hello_simcard/src/crt_SdCard.h` (CMD13 through the host of the
+  card, at most two attempts, the first answer byte has to be 0) and in `SdStore::ensureMounted()` of the
+  server: mounted but not answering means unmount and mount again at once. See *SD card* in the developer
+  document.
+- Choices of mine, reported to the user:
+  - **The card is asked before every use, not after a failure** (which is what I had proposed first). A
+    failure is not always visible: a folder that cannot be opened is an empty list for the website, and FAT
+    can answer from sectors it still has in memory. One status command per request costs nothing noticeable.
+  - **Unmount and mount, not a new initialisation under the old mount**: the card may have changed in the pc,
+    and FAT must not go on with what it remembered.
+  - **Not `sdmmc_get_status()`**: over SPI it does not judge the first answer byte, so it calls a card that
+    answers "idle" fine (seen on the device: after CMD0 it said OK).
+  - The user manuals are not changed: they do not describe taking the card out.
+- Verified on the device with a temporary build (`/api/sd/test`, removed again), 17 checks, all passed
+  (`devcardswap.js`), reads only:
+  - A silent card was imitated by making the CS pin an input (the card is not selected any more and answers
+    nothing, which is what a card that was out and back in does on the wire). With the new check switched
+    off, the manual page gave "Het bestand staat niet op de SD-kaart." and the calibration file 404: the
+    behaviour the user saw. With the check on, the next request (a manual page, an image, a list, the status)
+    mounted the card again and gave the same bytes as before; the manual page took 1.5 s that one time.
+  - A card sent back to idle with CMD0 still served reads on this card, but is seen as not ready and mounted
+    again as well.
+  - Five remounts in a row worked; ten more requests caused no remount.
+- Then the real build was flashed (no TEMPORARY line left; `/api/sd/test` gives 404).
+- Not verified: a card really taken out and put back (the user has to do that), a different card put in,
+  and no card at all after one was mounted (expected: "Geen SD-kaart gevonden.", through the path that
+  already existed for a start without a card).

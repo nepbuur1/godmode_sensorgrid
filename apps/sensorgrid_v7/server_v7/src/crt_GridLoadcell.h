@@ -82,6 +82,8 @@ namespace crt
         'en die van de loadcellen bij een patiëntmeting (pagina Patient Meten). Elke pagina gebruikt en bewaart haar eigen kalibratie.'));
       box.appendChild(miEl('p', '', 'Voor een Onderzoeker zet Calibrate de kalibratie van die loadcell meteen op de SD-kaart. ' +
         'Meting Voorbereiden vraagt het na als de kalibratie ouder is dan een dag.'));
+      box.appendChild(miEl('p', '', 'Staat in de Algemene Instellingen (Admin) dat alle sensorgrids met dezelfde loadcell worden gekalibreerd, ' +
+        'dan geldt een Calibrate op Grid Kalibreren meteen voor alle sensoren.'));
       miButton(box.appendChild(miEl('div', 'mi-buttons')), 'Sluiten', miClose);
     }
 

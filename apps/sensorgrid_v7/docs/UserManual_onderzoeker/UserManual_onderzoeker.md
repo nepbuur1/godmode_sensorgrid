@@ -155,7 +155,9 @@ De opstelling: het sensorgrid ligt vast op de 3D-printer. De "printkop" drukt vi
 
 11. **Beslis of u de kalibratie herhaalt.** Elke druksensor die niet groen is, werkt met een oudere kalibratie of met geen. U kunt het hele proces herhalen (vanaf stap 4). Lukken in de nieuwe ronde de druksensoren die eerst mislukten, dan zijn daarna alle druksensoren weer recent gekalibreerd. Een druksensor die in een ronde niet lukt, houdt de kalibratie die hij had.
 
-**Met meer printers tegelijk.** Het bovenstaande beschrijft één 3D-printer met één sensorgrid. Het werkt ook met tot vier printers, elk met een eigen sensorgrid. De vier kalibraties worden dan in dezelfde opname tegelijk opgenomen. Dat kan omdat elk sensorgrid aan zijn eigen loadcell is gekoppeld: sensor 1 hoort bij loadcell 1, enzovoort. Kalibreer in stap 3 dan elke loadcell.
+**Met meer printers tegelijk.** Het bovenstaande beschrijft één 3D-printer met één sensorgrid. Het werkt ook met tot vier printers, elk met een eigen sensorgrid. De vier kalibraties worden dan in dezelfde opname tegelijk opgenomen. Dat kan omdat elk sensorgrid aan zijn eigen loadcell is gekoppeld: sensor 1 hoort bij loadcell 1, enzovoort. Kalibreer in stap 3 dan elke loadcell. Daarvoor moet in de Algemene Instellingen, die alleen een Admin kan wijzigen, staan dat elke sensorgrid met een andere loadcell gekalibreerd kan zijn.
+
+**Met één printer en één loadcell.** Staat in de Algemene Instellingen dat alle sensorgrids met dezelfde loadcell worden gekalibreerd, dan geldt de Calibrate van stap 3 meteen voor de loadcell van alle vier de sensoren: u hoeft de loadcell niet voor elk sensorgrid opnieuw te kalibreren. Sluit dan één sensorgrid tegelijk aan; bij meer dan één waarschuwt de pagina. Zie het [Loadcell Paneel](#loadcell-paneel).
 
 **Twee loadcell-kalibraties.** Het meetsysteem bewaart de kalibratie van de loadcellen twee keer: één voor de loadcellen waarmee u de sensorgrids kalibreert (deze pagina) en één voor de loadcellen bij een patiëntmeting (pagina Patient Meten). Wat u hier met Calibrate vastlegt, geldt dus niet op Patient Meten, en omgekeerd. Zie het [Loadcell Paneel](#loadcell-paneel).
 
@@ -635,6 +637,20 @@ Op Meting Bekijken toont het paneel alleen het gewicht.
 - **De leeftijd** van een kalibratie is de tijd sinds de laatste Calibrate. Is dat langer dan een dag, dan vraagt Meting Voorbereiden het eerst na.
 - **Kalibratie Details**, rechts naast Meting Voorbereiden, toont per loadcell de tarra, de schaal en het tijdstip van de laatste Calibrate.
 
+**Eén loadcell voor alle sensorgrids, of niet.** Een Admin legt in de Algemene Instellingen vast hoe de sensorgrids worden gekalibreerd. Welke keuze geldt, ziet u onderaan **Kalibratie Details** op Grid Kalibreren.
+
+- **Alle sensorgrids worden gekalibreerd met dezelfde loadcell** (één aangepaste printer, één sensorgrid tegelijk): een Calibrate op Grid Kalibreren geldt meteen voor alle vier de sensoren.
+
+  ![De melding onder Calibrate dat de kalibratie voor alle sensoren is opgeslagen](img/loadcell_opgeslagen_alle.png)
+
+  Zijn er meer sensoren tegelijk aangesloten, dan waarschuwt de pagina. De waarschuwing komt één keer; ze komt terug als er eerst een tijd hooguit één sensor was aangesloten.
+
+  ![De waarschuwing dat er meer dan één sensorgrid is aangesloten](img/meerdere_sensorgrids.png)
+
+- **Elke sensorgrid kan gekalibreerd zijn met een andere loadcell** (meer printers, elk met een eigen loadcell): een Calibrate geldt alleen voor de loadcell van die sensor. Zo staat het zolang een Admin niets anders heeft gekozen.
+
+Op Patient Meten speelt deze keuze geen rol: daar heeft elke loadcell altijd zijn eigen kalibratie.
+
 Heeft het meetsysteem nog het ene bestand van vroeger, `loadCellKalibratie.json`, dan gebruiken beide pagina's dat tot er voor de pagina een eigen kalibratie is opgeslagen.
 
 #### Paneel van de geselecteerde sensor
@@ -799,6 +815,7 @@ Het nummer van de ronde wordt bepaald bij het opslaan op de kaart. Het nummer in
 | "De loadcell is nog niet gekalibreerd." | Een loadcell die metingen stuurt, is op deze pagina niet gekalibreerd. Kalibreer hem in het Loadcell Paneel en klik opnieuw op Meting Voorbereiden. |
 | "De laatste loadcell kalibratie is van ..." | De kalibratie is ouder dan een dag. Kies **Ja, ga verder**, of kalibreer de loadcell opnieuw. |
 | "Loadcell-kalibratie niet opgeslagen" na Calibrate. | De SD-kaart kon niet worden beschreven; de melding noemt de reden. De kalibratie geldt tot u de pagina opnieuw opent. Meld dit aan een Admin. |
+| "Meerdere sensorgrids aangesloten" op Grid Kalibreren. | Volgens de Algemene Instellingen wordt er met één printer en één loadcell gekalibreerd. Sluit één sensorgrid tegelijk aan. Kalibreert u met meer printers tegelijk, vraag dan een Admin om de instelling te wijzigen. |
 | **Herkalibreer druksensoren** is grijs. | Houd de muis erboven; zie [Appendix D](#appendix-d). |
 | **Norm AutoCal** is niet te kiezen. | Er is nog geen kalibratie. Herkalibreer eerst de druksensoren. |
 | Alle cirkels tonen 0 bij Norm AutoCal. | Deze druksensoren zijn niet gekalibreerd. Controleer het met kalibratie_check. |

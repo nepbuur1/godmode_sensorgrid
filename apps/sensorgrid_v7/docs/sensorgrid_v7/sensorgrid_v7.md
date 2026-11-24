@@ -235,6 +235,7 @@ The server serves every page itself (WiFi `SCOLIOSE`, http://192.168.4.1). Each 
 | `/grid` | Grid View; for a Gebruiker or Onderzoeker with `?mode=meten\|bekijken\|snapshots`, for an Onderzoeker also `kalibreren` | login |
 | `/account` | Mijn account | login |
 | `/account_aanmaken`, `/accounts_beheren` | Account aanmaken, Accounts beheren | Admin, Onderzoeker |
+| `/algemene_instellingen` | Algemene Instellingen: the general settings of the measuring system | Admin |
 | `/quickstart/` (and `/quickstart/img/<name>`) | Quickstart Guide: the short guide for the role of the login, read from the SD card; opened in a new tab by the link in the navigation bar | login |
 | `/manual/` (and `/manual/img/<name>`) | User Manual: the manual for the role of the login, read from the SD card; opened in a new tab by the link in the navigation bar | login |
 | `/oeps` | "Oeps, het navigeren mislukte" with a button to Home; where the page guard sends a page that did not arrive in full | open |
@@ -288,6 +289,17 @@ Without a login, `/` and `/grid` redirect to `/login`. The measurement APIs (`/a
 - **Sessions**: a random token in the cookie `sgsess`, valid for 3 hours, kept in RAM (at most 16). After a restart of the ESP32 everybody logs in again. A failed login blocks new attempts for 1 second.
 - **Mijn account**: change your own password, or delete your own account (with your password; not for the root admin).
 - **Wachtwoord vergeten** (login page) shows whom to ask for a password reset, based on the role of the entered username.
+
+#### General settings (`/algemene_instellingen`, since 2026-11-17)
+
+An Admin has **Algemene Instellingen** in the menu under the user name, after Accounts beheren (`umRender` in `account.js`). Another role does not have the link, and the address sends it to its landing page.
+
+- **Storage:** NVS, namespace `settings` (`crt_SettingsStore.h`), like the accounts. So the settings belong to the measuring system and not to the SD card that is in it, and they survive a restart and a new firmware.
+- **API:** `GET /api/settings` for every login gives `{"ok":true,"sameGridLoadcell":<bool>}`; `POST /api/settings` with `sameGridLoadcell=0|1` is for an Admin only (403 otherwise, 400 for another value) and answers with the new state.
+- **The page** (`SETTINGS_HTML` in `crt_AccountHtml.h`) has one group of two choices for now, and a **?** that shows or hides the explanation. A choice is saved at once ("Opgeslagen."); when that fails the reason is shown and the choice jumps back.
+  - "Alle sensorgrids worden gekalibreerd met dezelfde loadcell." (`sameGridLoadcell` true): one modified printer with its loadcell, one sensor grid at a time.
+  - "Elke sensorgrid kan gekalibreerd zijn met een andere loadcell." (false, and the state while nothing was ever chosen): how the website worked before this setting existed.
+- **Who follows it:** the page Grid Kalibreren, see *Calibration files* ("One loadcell for all sensor grids").
 
 #### Home page (`/`)
 
@@ -626,6 +638,16 @@ Then the dialog "Recording downloaden" / "Recording opslaan" (or "Snapshots ..."
 
 The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`). A Gebruiker therefore never handles files on a pc, and files cannot end up in the wrong patient folder there.
 
+**Taking the card out and putting it back (since 2026-11-17).** The card can be taken out while the server runs, for example to copy new manuals onto it with a pc, and put back without a restart.
+
+- Before every use of the card (`ensureMounted` in `crt_SdStore.h`: a list, a file, a save, a manual page or one of its images) the server asks the card for its status (`SdCard::isResponding`, one short SPI command, CMD13). A card that is ready answers with 0.
+- A card that was out has lost its power and with that its initialisation: it does not answer until it is initialised again. Then the server unmounts and mounts again at once, and goes on with the request. That takes about 1.5 s once.
+- Unmounting is needed, a new initialisation under the old mount would not do: FAT keeps sectors of the card as it was in memory, and the card may have changed in the pc.
+- With no card in the slot the mount fails and the request gets "Geen SD-kaart gevonden."; after that the server looks for a card at most every 5 s, on a request that needs it.
+- Before this, the server only knew "mounted once": after a swap every file action failed (a manual page said "Het bestand staat niet op de SD-kaart.") until the server was restarted.
+- `sdmmc_get_status()` of ESP-IDF is not used for this: over SPI it does not look at the first answer byte, so a card that answers "idle" counts as fine.
+- A card taken out *during* a save makes that save fail with its own message; the file on the pc of an Onderzoeker is there anyway.
+
 **Folder structure** (created at mount; a patient folder at its first save):
 
 ```
@@ -727,6 +749,11 @@ The settings and calibrations of the Grid View live **in the browser**, per pc a
 - **For the loadcells the card decides** (since 2026-11-15): before the file is applied every loadcell is set to not calibrated (`calLcReset`), so a sensor that is not in the file, a file that is not there, and a file that cannot be read all leave the loadcell not calibrated. What the browser still held may belong to the other page. A loadcell file that is not on the card (and no old file either) is no error: nothing has been calibrated yet.
 - The Grid View of the Admin, Meting Bekijken and Snapshots Bekijken do not load them: an Admin uses the buttons, and the viewing pages take the calibration from the file that is viewed.
 - **Consequence:** on these two pages the card is the source of the calibration. Herkalibreer druksensoren by an Onderzoeker writes the sensor grid file and the loadcell file for the grid calibration to the card (see *Herkalibreer*). **Calibrate** of a loadcell by an Onderzoeker writes the loadcell file of the page at once (`calAfterLcCalibrate`): only that sensor is taken from the browser, the others stay as they are on the card; a short message under the button says it is saved, a dialog says so when it failed. A Tare alone stays in the browser. An Admin saves with the buttons.
+- **One loadcell for all sensor grids** (general setting `sameGridLoadcell`, since 2026-11-17; `gridcalfiles.js`). The page Grid Kalibreren asks the server for the setting when it opens (`calLoadSettings`) and again at every Calibrate, because an Admin can change it meanwhile. Kalibratie Details shows it.
+  - **True:** a Calibrate of the loadcell of one sensor is taken over for the other three sensors (`calCopyLc`: tare, scale, known weight and time), and the whole loadcell file for the grid calibration is written ("opgeslagen op de SD-kaart, voor alle sensoren"). And the page warns when more than one sensor sends measurements (`calMultiCheck`, after every round of live data): a dialog "Meerdere sensorgrids aangesloten" with the text the user gave. It comes once; it is armed again after 5 s with at most one sensor, and it never opens over another dialog.
+  - **False:** per sensor, as before.
+  - **Unknown** (the server did not answer): a Calibrate is saved for that sensor only, and a dialog "Instelling niet opgehaald" says so. No warning.
+  - Patient Meten and the Grid View of the Admin do not look at the setting.
 - **Meting Voorbereiden checks the loadcells** (`prepRun`, since 2026-11-15), on every page with the button, for each active sensor that sends loadcell measurements:
   - **Not calibrated** (`lcIsCalibrated`: no time of a Calibrate and still the initial scale 1): the preparation fails with "De loadcell is nog niet gekalibreerd. Klik op het vraagteken naast de Kalibreer knop van de loadcell voor informatie hoe je dat kunt doen." and the sensors it is about. A Gebruiker, who has no loadcell panel, reads "... Vraag een Onderzoeker om de loadcell te kalibreren." instead of the second sentence. Nothing is measured and Record stays gray.
   - **Calibrated more than a day ago** (`lcCalOld`; also a calibration without a time, from an older file): first a dialog "Loadcell kalibratie": "De laatste loadcell kalibratie is van <date-time>." (a list per sensor when the times differ), "Is dat acceptabel?", **Ja, ga verder** (the preparation goes on) and **Nee, ik wil eerst een nieuwe kalibratie maken** (nothing is measured).

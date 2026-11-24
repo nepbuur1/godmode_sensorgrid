@@ -297,19 +297,96 @@ namespace crt
       miButton(res.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
     }
 
+    // ---- Algemene instelling: een loadcell voor alle sensorgrids, of niet ----
+    // De pagina Algemene Instellingen (Admin; /api/settings, crt_SettingsStore.h) legt vast of alle
+    // sensorgrids met dezelfde loadcell worden gekalibreerd (een aangepaste printer, een sensorgrid
+    // tegelijk) of elk met een eigen. De pagina Grid Kalibreren houdt zich daaraan:
+    //   dezelfde: een Calibrate van de loadcell van een sensor geldt meteen ook voor de andere
+    //             sensoren (calAfterLcCalibrate), en de pagina waarschuwt als er meer dan een
+    //             sensor is aangesloten (calMultiCheck);
+    //   elk een eigen: zoals het was, per sensor.
+    // calSameLoadcell: true / false, of null zolang de instelling niet is opgehaald.
+    var calSameLoadcell = null;
+    // Haalt de instelling op; lukt dat niet, dan blijft wat er was.
+    async function calLoadSettings() {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), CAL_FETCH_MS);
+      try {
+        const r = await fetch('/api/settings', {signal: ac.signal});
+        const j = r.ok ? await r.json() : null;
+        if (j && j.ok) calSameLoadcell = (j.sameGridLoadcell === true);
+      } catch (e) {
+      } finally {
+        clearTimeout(timer);
+      }
+      return calSameLoadcell;
+    }
+    function calSettingText() {
+      return calSameLoadcell === true ? 'alle sensorgrids worden gekalibreerd met dezelfde loadcell.'
+           : calSameLoadcell === false ? 'elke sensorgrid kan gekalibreerd zijn met een andere loadcell.'
+           : 'onbekend (de instelling kon niet worden opgehaald).';
+    }
+    // De loadcell-kalibratie van sensor id overnemen voor de andere sensoren.
+    function calCopyLc(id) {
+      const s = sensors[id];
+      const meta = {global: {}, sensors: {}};
+      SENSOR_IDS.forEach(o => {
+        if (o !== id) meta.sensors[o] = {lcTareOffset: s.lcTareOffset, lcScale: s.lcScale, lcKnown: s.lcKnownEl.value, lcCalibratedAt: s.lcCalAt};
+      });
+      applyMetaState(meta);
+    }
+    // Grid Kalibreren met "dezelfde loadcell": waarschuwen zodra er meer dan een sensor metingen
+    // stuurt. Na elke ronde live metingen (fetchAll, grid.html). Een keer per keer dat het zo is:
+    // pas opnieuw als er CAL_MULTI_REARM_MS lang hooguit een sensor was. Niet over een andere
+    // dialoog heen; dan bij een volgende ronde.
+    const CAL_MULTI_TEXT = 'Volgens de huidige instellingen wordt er uitgegaan dat er maar een sensorgrid gelijktijdig gekalibreerd kan worden, ' +
+      'omdat er maar 1 modded printer en loadcell voor gebruikt wordt. Als je meerdere parallel wilt kalibreren (meerdere modded printers ' +
+      'met elk eigen loadcell), laat admin daar dan de instelling voor aanpassen.';
+    const CAL_MULTI_REARM_MS = 5000;
+    var calMultiWarned = false, calMultiSingleSince = 0;
+    function calMultiCheck() {
+      if (umPage !== 'kalibreren' || calSameLoadcell !== true) return;
+      const n = SENSOR_IDS.filter(id => ssState(id).grid).length;
+      const now = Date.now();
+      if (n <= 1) {
+        if (calMultiSingleSince === 0) calMultiSingleSince = now;
+        if (calMultiWarned && now - calMultiSingleSince > CAL_MULTI_REARM_MS) calMultiWarned = false;
+        return;
+      }
+      calMultiSingleSince = 0;
+      if (calMultiWarned || document.getElementById('miOverlay')) return;
+      calMultiWarned = true;
+      const box = miOpen('Meerdere sensorgrids aangesloten');
+      box.appendChild(miEl('p', '', CAL_MULTI_TEXT));
+      miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
+    }
+
     // Calibrate van een loadcell (lcCalibrate, gridloadcell.js). Een Onderzoeker op Patient Meten of
-    // Grid Kalibreren: de kalibratie van die ene loadcell gaat meteen naar het bestand van de
-    // pagina op de SD-kaart; de andere sensoren blijven daar zoals ze zijn. Een Admin gebruikt de
-    // knoppen.
+    // Grid Kalibreren: de kalibratie gaat meteen naar het bestand van de pagina op de SD-kaart.
+    // Gewoonlijk alleen die ene loadcell; de andere sensoren blijven daar zoals ze zijn. Op Grid
+    // Kalibreren met de instelling "dezelfde loadcell" (opnieuw opgehaald, een Admin kan haar
+    // intussen hebben gewijzigd): dezelfde waarden voor alle sensoren. Een Admin gebruikt de knoppen.
     async function calAfterLcCalibrate(id) {
       if (userRole !== ROLE_ONDERZOEKER || userMode !== 'meten') return;
-      const r = await calSaveToCard(calPageLcKind(), [id]);
+      const k = calPageLcKind();
+      let all = false, unknown = false;
+      if (k === CAL_KINDS.lcGrid) {
+        await calLoadSettings();
+        all = (calSameLoadcell === true);
+        unknown = (calSameLoadcell === null);
+        if (all) calCopyLc(id);
+      }
+      const r = await calSaveToCard(k, all ? null : [id]);
       if (r.error) {
         sdMessage('Loadcell-kalibratie niet opgeslagen', 'De kalibratie van de loadcell van sensor ' + id +
           ' kon niet op de SD-kaart worden gezet: ' + r.error + ' Ze geldt nu alleen in deze browser, tot de pagina opnieuw wordt geopend.');
         return;
       }
-      flashPopup('btnLcCal' + id, 'opgeslagen op de SD-kaart', 1500);
+      flashPopup('btnLcCal' + id, all ? 'opgeslagen op de SD-kaart, voor alle sensoren' : 'opgeslagen op de SD-kaart', all ? 2500 : 1500);
+      if (unknown) {
+        sdMessage('Instelling niet opgehaald', 'De algemene instelling over de loadcell (dezelfde voor alle sensorgrids, of niet) kon niet ' +
+          'worden opgehaald. De kalibratie is daarom alleen voor sensor ' + id + ' opgeslagen.');
+      }
     }
 
     // Het bestand van soort k van de SD-kaart: {text}, of {error, missing} (missing = het bestand
@@ -375,6 +452,7 @@ namespace crt
         return;
       }
       const failed = [], loaded = [];
+      if (umPage === 'kalibreren') await calLoadSettings();   // dezelfde loadcell voor alle sensorgrids, of niet
       for (const k of [CAL_KINDS.grid, calPageLcKind()]) {
         const r = await calFetchText(k);
         if (k.isLc) {
@@ -448,6 +526,7 @@ namespace crt
           const ul = box.appendChild(miEl('ul', 'cal-summary'));
           failed.forEach(s => ul.appendChild(miEl('li', '', s)));
         }
+        if (umPage === 'kalibreren') box.appendChild(miEl('p', '', 'Algemene instelling: ' + calSettingText())).id = 'calSettingLine';
         miButton(box.appendChild(miEl('div', 'mi-buttons')), 'OK', miClose);
       }).id = 'btnCalAutoDetails';
       row.appendChild(el);

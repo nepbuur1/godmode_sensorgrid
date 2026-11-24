@@ -37,6 +37,9 @@ namespace crt
 		};
 
 	private:
+		static const int STATUS_ATTEMPTS = 2;
+		static const int STATUS_TIMEOUT_MS = 1000;
+
 		const gpio_num_t pinCs;
 		const gpio_num_t pinMosi;
 		const gpio_num_t pinMiso;
@@ -56,6 +59,38 @@ namespace crt
 		bool isMounted() const
 		{
 			return card != nullptr;
+		}
+
+		// Is the mounted card still there and ready? Asks for its status (CMD13), which costs one
+		// short SPI command and touches no data.
+		// "Mounted" only says that the card was initialised once. A card that is taken out loses
+		// its power and with that its initialisation: put back, it does not answer (or answers
+		// "idle") until it is initialised again, so every file action fails while isMounted()
+		// still says true. The way out is unmount() followed by mount(); never a new
+		// initialisation under the existing mount, because FAT keeps sectors of the card as it
+		// was in memory.
+		// sdmmc_get_status() is not used: over SPI it reports a card that answers "idle" or
+		// "illegal command" as fine. Here the first answer byte (R1) has to be 0: ready, no error.
+		bool isResponding()
+		{
+			if (!isMounted())
+			{
+				return false;
+			}
+			for (int attempt = 0; attempt < STATUS_ATTEMPTS; attempt++)   // one glitch is no removal
+			{
+				sdmmc_command_t command = {};
+				command.opcode = MMC_SEND_STATUS;
+				command.arg = MMC_ARG_RCA(card->rca);
+				command.flags = SCF_CMD_AC | SCF_RSP_R1;
+				command.timeout_ms = STATUS_TIMEOUT_MS;
+				esp_err_t result = card->host.do_transaction(card->host.slot, &command);
+				if (result == ESP_OK && (command.response[0] & 0xff) == 0)   // the low byte is R1
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 
 		gpio_num_t getMisoPin() const

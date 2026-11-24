@@ -34,6 +34,14 @@ namespace crt
     .acc-row { display: flex; align-items: center; padding: 0.35rem 0.6rem; border-bottom: 1px solid #eee; }
     .acc-row .role { color: #777; font-size: 0.8rem; margin-left: 0.5rem; }
     .trash { margin-left: auto; background: none; border: none; cursor: pointer; font-size: 1.05rem; }
+    /* Algemene Instellingen: een breed paneel, de keuzes onder elkaar, een ronde "?" voor de uitleg */
+    .panel.wide { flex-basis: 600px; max-width: 600px; }
+    .panel h2 .help { float: right; }
+    .help { width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 2px solid #e65100; background: #fff;
+            color: #e65100; font-weight: 700; cursor: pointer; padding: 0; line-height: 1; }
+    .choice { margin: 0.45rem 0; font-size: 0.95rem; }
+    .choice label { cursor: pointer; }
+    .choice input { margin-right: 0.4rem; }
 )rawliteral";
 
 	// Shared by all pages that show the user menu: renders it into <span id="userMenu"> and
@@ -131,7 +139,7 @@ namespace crt
       '.um-btn{background:#444;color:#fff;border:1px solid #777;border-radius:4px;padding:.25rem .7rem;font-weight:600;font-size:.85rem;cursor:pointer}' +
       '.um-list{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #ccc;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.25);min-width:170px;z-index:100;display:none}' +
       '.um-list.open{display:block}' +
-      '.um-list a{display:block;padding:.5rem .8rem;color:#222;text-decoration:none;font-weight:500}' +
+      '.um-list a{display:block;padding:.5rem .8rem;color:#222;text-decoration:none;font-weight:500;white-space:nowrap}' +
       '.um-list a:hover{background:#eee}';
     function umRender(me) {
       const host = document.getElementById('userMenu');
@@ -144,10 +152,13 @@ namespace crt
       }
       host.className = 'um';
       const canCreate = me.role >= 1;
+      // Algemene Instellingen (/algemene_instellingen): alleen voor een Admin
+      const isAdminRole = me.role >= 2;
       host.innerHTML = '<button class="um-btn" onclick="umToggle(event)">' + me.name + ' &#9662;</button>' +
         '<div class="um-list" id="umList">' +
         '<a href="/account">Mijn Account</a>' +
         (canCreate ? '<a href="/account_aanmaken">Account aanmaken</a><a href="/accounts_beheren">Accounts beheren</a>' : '') +
+        (isAdminRole ? '<a href="/algemene_instellingen" id="umSettings">Algemene Instellingen</a>' : '') +
         '<a href="#" onclick="umLogout(event)">Uitloggen</a></div>';
     }
     function umToggle(ev) {
@@ -598,6 +609,77 @@ namespace crt
         updReset();
         accText('resetMsg', 'Het wachtwoord van "' + name + '" is gereset.');
       });
+    }
+  </script>
+</body>
+</html>
+)rawliteral";
+
+	// Algemene Instellingen (Admin): for now one choice, about the loadcell with which the sensor
+	// grids are calibrated (crt_SettingsStore.h). A choice is saved at once.
+	const char SETTINGS_HTML[] = R"rawliteral(<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <title>Algemene Instellingen</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+)rawliteral" CRT_PAGE_GUARD R"rawliteral(
+  <link rel="stylesheet" href="/account.css">
+  <script src="/account.js"></script>
+</head>
+<body>
+  <nav>
+    <span id="navLinks"><a href="/">Home</a></span>
+    <span id="userMenu"></span>
+  </nav>
+  <div class="page">
+    <h1>Algemene Instellingen</h1>
+    <div class="panels">
+      <div class="panel wide">
+        <h2>Loadcell voor het kalibreren van de sensorgrids
+          <button class="help" id="btnGridLcHelp" onclick="toggleGridLcHelp()" title="Uitleg">?</button></h2>
+        <div class="choice"><label><input type="radio" name="gridLc" id="gridLcSame" onchange="setGridLc(true)" disabled/>Alle sensorgrids worden gekalibreerd met dezelfde loadcell.</label></div>
+        <div class="choice"><label><input type="radio" name="gridLc" id="gridLcEach" onchange="setGridLc(false)" disabled/>Elke sensorgrid kan gekalibreerd zijn met een andere loadcell.</label></div>
+        <div class="note" id="gridLcHelp" style="display:none;">Als alle sensorgrids worden gekalibreerd met dezelfde loadcell, dan wordt de laatste loadcellkalibratie van een sensor tijdens sensorgridkalibratie automatisch overgenomen naar de loadcellkalibratiewaarden voor de overige sensoren tbv sensorgridkalibratie.</div>
+        <div class="err" id="setErr"></div>
+        <div class="msg" id="setMsg"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // wat het meetsysteem bewaart (null = nog niet opgehaald)
+    let savedSame = null;
+    window.accPage = function(m) {
+      if (!m || m.mustChange) { location.href = '/login'; return; }
+      if (m.role < 2) { location.href = accLandingPage(m.role); return; }
+      loadSettings();
+    };
+    function showGridLc() {
+      const a = document.getElementById('gridLcSame'), b = document.getElementById('gridLcEach');
+      a.checked = savedSame === true;
+      b.checked = savedSame === false;
+      a.disabled = b.disabled = savedSame === null;
+    }
+    function loadSettings() {
+      fetch('/api/settings').then(r => r.json()).then(r => {
+        if (!r.ok) { accText('setErr', r.error || 'De instellingen konden niet worden opgehaald.'); return; }
+        savedSame = r.sameGridLoadcell === true;
+        showGridLc();
+      }).catch(() => accText('setErr', 'Geen verbinding met het device.'));
+    }
+    // Een keuze wordt meteen opgeslagen; lukt dat niet, dan springt de keuze terug.
+    function setGridLc(same) {
+      accText('setErr'); accText('setMsg');
+      accPost('/api/settings', {sameGridLoadcell: same ? 1 : 0}).then(r => {
+        if (!r.ok) { accText('setErr', r.error); showGridLc(); return; }
+        savedSame = r.sameGridLoadcell === true;
+        showGridLc();
+        accText('setMsg', 'Opgeslagen.');
+      });
+    }
+    function toggleGridLcHelp() {
+      const el = document.getElementById('gridLcHelp');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
     }
   </script>
 </body>

@@ -78,7 +78,7 @@ Meer in de User Manual: [Scenario 3: een meting terugkijken](../UserManual_onder
 
    ![kalibratie_check: zes druksensoren zijn in de laatste ronde gelukt, de rest is nooit gekalibreerd](img/kalibratie_check.png)
 
-**Let op:** de loadcellen voor de gridkalibratie en die voor de patiëntmeting hebben elk een eigen kalibratie. Wat u hier kalibreert, geldt niet op Patient Meten.
+**Let op:** de loadcellen voor de gridkalibratie en die voor de patiëntmeting hebben elk een eigen kalibratie. Wat u hier kalibreert, geldt niet op Patient Meten. Is het meetsysteem ingesteld op één printer met één loadcell (dat doet een Admin), dan geldt een Calibrate hier voor alle sensorgrids en sluit u één sensorgrid tegelijk aan.
 
 Meer in de User Manual: [Scenario 1: de sensorgrids kalibreren](../UserManual_onderzoeker/UserManual_onderzoeker.html#scenario-kalibreren) · [het Loadcell Paneel en de twee loadcell-kalibraties](../UserManual_onderzoeker/UserManual_onderzoeker.html#loadcell-paneel) · [Appendix D: herkalibreren in detail](../UserManual_onderzoeker/UserManual_onderzoeker.html#appendix-d)
 

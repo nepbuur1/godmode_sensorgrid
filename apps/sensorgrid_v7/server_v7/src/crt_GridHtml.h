@@ -1213,6 +1213,7 @@ namespace crt
         const all = await ssFetchMeasurements();   // met tijdslimiet (gridstatus.js)
         if (!all) return;
         ssUpdate(all);   // statusbalk (gridstatus.js)
+        calMultiCheck(); // Grid Kalibreren: meer dan een sensor bij "dezelfde loadcell" (gridcalfiles.js)
         applyFrame(all);
         offFrame();      // lopende offsetmetingen (gridprepare.js)
         if (recState === 'recording') {

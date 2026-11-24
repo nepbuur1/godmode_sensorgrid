@@ -7,6 +7,7 @@
 #include <esp_random.h>
 #include <crt_SensorGridHttp.h>
 #include "crt_AccountStore.h"
+#include "crt_SettingsStore.h"
 #include "crt_AccountHtml.h"
 
 namespace crt
@@ -36,6 +37,7 @@ namespace crt
 
 		WebServer& server;
 		AccountStore store;
+		SettingsStore settings;
 		Session sessions[MAX_SESSIONS];
 		bool loginFailed;
 		unsigned long lastLoginFailMs;
@@ -418,6 +420,45 @@ namespace crt
 			sendOk();
 		}
 
+		// --- general settings (page Algemene Instellingen; crt_SettingsStore.h) ---
+		// Every logged-in user can read them (the page Grid Kalibreren follows them); only an Admin
+		// changes them.
+
+		void sendSettings()
+		{
+			sendOk(String(",\"sameGridLoadcell\":") + (settings.sameGridLoadcell() ? "true" : "false"));
+		}
+
+		void handleSettingsGet()
+		{
+			Session* s = requireLogin();
+			if (!s) return;
+			sendSettings();
+		}
+
+		void handleSettingsSet()
+		{
+			Session* s = requireLogin();
+			if (!s) return;
+			if (store.role(s->idx) < Role::Admin)
+			{
+				sendError(403, "general", "Alleen een Admin mag de algemene instellingen wijzigen.");
+				return;
+			}
+			String v = server.arg("sameGridLoadcell");
+			if (v != "0" && v != "1")
+			{
+				sendError(400, "general", "Ongeldige waarde voor de instelling.");
+				return;
+			}
+			if (!settings.setSameGridLoadcell(v == "1"))
+			{
+				sendError(500, "general", "Opslaan in flash is mislukt.");
+				return;
+			}
+			sendSettings();
+		}
+
 	public:
 		AccountWeb(WebServer& webServer)
 			: server(webServer), loginFailed(false), lastLoginFailMs(0)
@@ -429,6 +470,7 @@ namespace crt
 		void begin()
 		{
 			store.begin();
+			settings.begin();
 
 			// If-None-Match: for the images of the user manual (crt_SdStore.h)
 			static const char* headerKeys[] = { "Cookie", TEST_CLIENT_HEADER, "If-None-Match" };
@@ -448,6 +490,9 @@ namespace crt
 			server.on("/accounts_beheren", HTTP_GET, [this]() {
 				servePage(ACCOUNTS_MANAGE_HTML, Role::Onderzoeker);
 			});
+			server.on("/algemene_instellingen", HTTP_GET, [this]() {
+				servePage(SETTINGS_HTML, Role::Admin);
+			});
 			server.on("/account.css", HTTP_GET, [this]() {
 				server.send_P(200, "text/css", ACCOUNT_CSS);
 			});
@@ -466,6 +511,8 @@ namespace crt
 			server.on("/api/accounts/create", HTTP_POST, [this]() { handleCreate(); });
 			server.on("/api/accounts/delete", HTTP_POST, [this]() { handleAdminDelete(); });
 			server.on("/api/accounts/reset", HTTP_POST, [this]() { handleAdminReset(); });
+			server.on("/api/settings", HTTP_GET, [this]() { handleSettingsGet(); });
+			server.on("/api/settings", HTTP_POST, [this]() { handleSettingsSet(); });
 		}
 
 		// For pages that need a login (/grid): true if allowed, otherwise redirects to /login.
