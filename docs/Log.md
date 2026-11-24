@@ -2350,3 +2350,32 @@ again) it worked. He asked how that could be, and after my explanation asked to 
 - Not verified: a card really taken out and put back (the user has to do that), a different card put in,
   and no card at all after one was mounted (expected: "Geen SD-kaart gevonden.", through the path that
   already existed for a start without a card).
+
+### Document: how raw sensor values become grams (2026-11-24)
+The user asked for an extra document, in Dutch, that explains every processing step of the calibration, with
+figures, and that makes it easy to answer a colleague's questions for the ethics committee (which function is
+fitted, and which of offset / gain / non-linearity / static drift / hysteresis / repeatability are compensated).
+- New: `apps/sensorgrid_v7/docs/Kalibratie_druksensoren/Kalibratie_druksensoren.md` with its `img` folder.
+  No source code was changed.
+- The answers for the committee come first (piecewise linear interpolation through 6 knots per sensor, no
+  polynomial and no fit; a table per error type with what is compensated and what remains; a list of what is
+  missing from the colleague's list). Then the chain step by step: loadcell (two points), the staircase
+  recording, the eight steps of Herkalibreer druksensoren, and the conversion at the patient measurement.
+- Figures 2 to 12 are drawn from the real calibration recordings of June 2026
+  (`Scoliose_Kalibraties/Metingen`, six connected sensors), with `figuren_maken/maak_figuren.py`. Its
+  computation (`figuren_maken/autocalib_port.py`) is a Python translation of `gridautocalib.js`, written for the
+  figures only. It was not compared bit for bit with the JavaScript (no Node.js on this machine); the Hamming
+  weights are computed, not taken from the embedded table. Four screenshots are copies from the Onderzoeker
+  manual.
+- Things the data showed that the document states, because they matter for the accuracy claim:
+  - The zero treads consist of the 50 copied lead frames: in 67 of the 68 accepted staircases of the June
+    recordings both zero treads hold copies only, so the zero of a staircase is one sample before and one
+    sample after it, not a mean over a rest period.
+  - The loadcell sometimes gives a reading near 0 for two frames. Inside a tread this is usually harmless (the
+    frames around it are not among the 40% flattest); in one recording it left a tread with two frames and the
+    sensor was rejected on H3/H4.
+  - An indication, not a validation (6 recordings of one day, 33 of 36 staircases accepted): curves of the
+    same sensor differ by a median of 19 g (90% within 59 g); the hysteresis width has a median of 50 g on a
+    range of about 2700 g.
+- Not done: an HTML or PDF version, and no link to the new document from the developer document or the
+  manuals.
