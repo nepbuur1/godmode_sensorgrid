@@ -1,20 +1,35 @@
-# hello_simcard
+# SdCard_SpiLvc125a
 
 ## Summary
-Standalone hardware test app for the microSD module that is connected to the server's ESP32-S3
-devkit, wired as established in phase 7a. It exists to prove the hardware, not to serve anything,
-so it is deliberately not part of sensorgrid_v7.
+Driver, test app and measurements for a microSD card on the common 5V "micro SD card adapter"
+module: an **AMS1117** regulator (5V in, 3.3V for the card) and a **74LVC125A** buffer between the
+host and the card. That buffer passes signals one way only, so this module does **SPI** and nothing
+else.
 
-On boot it runs one sequence and reports the verdict: it probes the wiring, mounts the card (FAT32,
-via the ESP-IDF `sdspi` driver with DMA), logs the card properties, writes and verifies a small file,
-measures write and read throughput on a 256 kB file, times writing, reading and deleting a 4 MB file
-(see [Appendix A](#appendix-a-4-mb-write-read-and-delete-times)), lists the root directory, and
-unmounts. The RGB
-LED then flashes green when everything passed and red when anything failed, so the outcome is visible
-without a serial monitor.
+| Part | Where |
+|------|-------|
+| Driver `SdCardSpiLvc125a` | `src/crt_SdCardSpiLvc125a.h` |
+| Test app `hello_SdCardSpiLvc125a` | `tests/hello_SdCardSpiLvc125a/` |
+| Measured results | below, and `test.md` |
 
-The app uses the ESP-IDF `sdspi` driver (`SDSPI_HOST_DEFAULT()` + `SPI_DMA_CH_AUTO`) rather than the
-Arduino `SD.h` library, which does byte-wise SPI without DMA.
+The driver implements the common interface `ISdCard` (`libs/SdCard`), so an application can
+exchange this board for another one by changing the line that makes the card object. See
+[SdCard.md](../../SdCard/doc/SdCard.md) for the interface, the other board
+([SdCard_SdioAdafruit4682](../../SdCard_SdioAdafruit4682/doc/SdCard_SdioAdafruit4682.md)) and how
+to choose between them.
+
+The driver uses the ESP-IDF `sdspi` driver (`SDSPI_HOST_DEFAULT()` + `SPI_DMA_CH_AUTO`) rather than
+the Arduino `SD.h` library, which does byte-wise SPI without DMA.
+
+This library was the app `apps/hello_simcard` until 2026-11-30 (class `SdCard`, file
+`crt_SdCard.h`); older entries in `docs/Log.md` use those names.
+
+> **Note (2026-11-30).** The read speeds in this document were measured while the test read with
+> `fread` and the default buffer of the C library (128 bytes). On the Adafruit board that way of
+> reading turned out to hold reading back to about 680 kB/s, whatever the bus can do; the test now
+> reads with `open` / `read` (`SdCardFiles::readFully`). The read speed of this module with that
+> change has not been measured: the numbers below may be lower than what the module can do.
+> See [SdCard_SdioAdafruit4682.md](../../SdCard_SdioAdafruit4682/doc/SdCard_SdioAdafruit4682.md), Measured results.
 
 ## Hardware
 
@@ -33,18 +48,55 @@ The module is fed from an external 5V supply whose GND is tied to the devkit GND
 
 See Log.md phase 7a for the pins that were deliberately avoided and why.
 
-`SdCard` (`src/crt_SdCard.h`) is also the card driver of server_v7: its `SdStore` (Opslaan / Laden of recordings and snapshots) includes this header, with the same pins and 20 MHz. See `sensorgrid_v7.md`, section "SD card".
+## How to use
+
+```cpp
+#include <crt_SdCardSpiLvc125a.h>
+
+// pins: CS, MOSI, MISO, SCLK; then the requested clock in kHz
+crt::SdCardSpiLvc125a sdCard(GPIO_NUM_10, GPIO_NUM_11, GPIO_NUM_13, GPIO_NUM_12, SDMMC_FREQ_DEFAULT);
+
+if (sdCard.mount())
+{
+	FILE* file = fopen("/sdcard/hello.txt", "rb");   // ordinary C file functions under ISdCard::MOUNT_POINT
+	...
+}
+```
+
+Keep the clock at `SDMMC_FREQ_DEFAULT` (20 MHz); see "What limits the speed to 20 MHz" below.
+`sdkconfig`: a main task stack of 8192 bytes (`CONFIG_ESP_MAIN_TASK_STACK_SIZE`) when the card is
+mounted from `setup()`; long file names need `CONFIG_FATFS_LFN_HEAP`.
+
+server_v7 uses this driver when `SERVER_SDCARD_SPI_LVC125A` is defined in `crt_ServerNode.h` (the
+default), with the pins above. See `sensorgrid_v7.md`, section "SD card".
+
+## The test app
+
+`build_sdcard_test.bat spi_lvc125a flash-monitor COM5` builds and flashes the test app and shows
+its log. On boot it runs one sequence and reports the verdict: it looks at the wiring, mounts the
+card (FAT32), logs the card properties, writes and verifies a small file, measures write and read
+throughput on a 256 kB file, times writing, reading and deleting a 4 MB file (see
+[Appendix A](#appendix-a-4-mb-write-read-and-delete-times)), lists the root directory, and
+unmounts. The RGB LED then flashes green when everything passed and red when anything failed, so
+the outcome is visible without a serial monitor.
+
+The sequence itself (`SdCardTest`, `libs/SdCard/tests/crt_SdCardTest.h`) is shared by the test apps
+of all boards, so the measured speeds can be compared. It writes `hello.txt` in the root of the
+card and leaves it there; the two larger test files are deleted again.
+
+After the test the devkit holds the test app: flash the server again with `build_server.bat flash`.
 
 ## Object Model
 
-![hello_simcard object model](img/hello_simcard_object_model.svg)
+![SdCard_SpiLvc125a object model](img/SdCard_SpiLvc125a_object_model.svg)
 
 ### Object List
 
 | Object | Stereotype | Responsibility |
 |--------|-----------|---------------|
-| **SdCardTest** | control | Orchestrates the use case "prove that the microSD card works": runs the test sequence once at startup, judges each step, and reports the verdict. |
-| **SdCard** | boundary | Represents the microSD card that is reachable over SPI. Owns the SPI bus, the card handle and the FAT mount, and offers file and directory access plus the card's properties on top of it. |
+| **SdCardTest** | control | Orchestrates the use case "prove that the microSD card works": runs the test sequence once at startup, judges each step, and reports the verdict. Knows the card as an `ISdCard` only. |
+| **SdCardSpiLvc125a** | boundary | Represents the microSD card on the 74LVC125A module, reachable over SPI. Owns the SPI bus, the card handle and the FAT mount; offers the card's properties and tells whether the card still answers. Implements `ISdCard`. |
+| **SdCardFiles** | boundary | Represents the files on the mounted card: writes, reads, deletes and lists them with the ordinary C file functions. Does not depend on the board. |
 | **StatusLed** | boundary | Represents the RGB LED on the devkit. Shows a colour without knowing what it stands for. |
 
 ## Call Trees
@@ -55,8 +107,9 @@ See Log.md phase 7a for the pins that were deliberately avoided and why.
   - ! malloc(chunkBuffer)
   - ? finish(failed)          // only when the allocation fails
   - ! runAllTests()
-    - ! probeWiring()
-      - ! isMisoPulledHigh()
+    - ! getDriverName()
+    - ! logWiringDiagnosis()
+      - ! probeMisoPulledHigh()
     - ! mount()
       - ! spi_bus_initialize()
       - ! esp_vfs_fat_sdspi_mount()
@@ -177,6 +230,9 @@ fact is what forces SPI mode. SD 4-bit (SDMMC) mode needs CMD and DAT0..DAT3 to 
 and a one-way buffer cannot carry them. Wiring-wise 1-bit SDMMC would fit the same four wires
 (on the card `CS`=DAT3, `MOSI`=CMD, `SCK`=CLK, `MISO`=DAT0), but the buffers make it impossible.
 
+Since 2026-11-30 there is a driver for such a board: the Adafruit 4682 breakout, the first option
+below. See [SdCard_SdioAdafruit4682](../../SdCard_SdioAdafruit4682/doc/SdCard_SdioAdafruit4682.md).
+
 Options for a module that can do better:
 
 - **No buffer at all.** The ESP32-S3 is a 3.3V host and an SD card is a 3.3V device, so the level
@@ -199,7 +255,7 @@ CMD6 switch that both of our cards reject.
 
 ## Known limitations
 
-- **The MISO probe gives false alarms.** `probeWiring()` assumes a powered, connected module holds
+- **The MISO probe gives false alarms.** `logWiringDiagnosis()` assumes a powered, connected module holds
   MISO high at idle. Card `SD16G` does; card `CBADS` does not, and there the probe warns about
   missing power or a missing MISO connection while everything works fine. Treat the warning as a
   weak hint at most, never as a diagnosis.

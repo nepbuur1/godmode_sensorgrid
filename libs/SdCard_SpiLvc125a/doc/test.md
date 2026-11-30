@@ -1,4 +1,6 @@
-# hello_simcard Test Results
+# SdCard_SpiLvc125a Test Results
+
+Measured with the test app when it was still called `hello_simcard` (see `SdCard_SpiLvc125a.md`).
 
 ## Test Environment
 - Device: server devkit (ESP32-S3) on ACM0, the only device connected
@@ -48,7 +50,7 @@
 Every failure is identical: `sdmmc_enable_hs_mode_and_check: send_csd returned 0x108`, raised while
 the bus is still at its 400 kHz probing speed. The 20001 kHz row is the decisive one — same actual
 clock as the passing row above it, yet it fails, because the only thing that changed is that the
-driver attempted the high-speed mode switch. See `hello_simcard.md` for the full analysis.
+driver attempted the high-speed mode switch. See `SdCard_SpiLvc125a.md` for the full analysis.
 
 ## Defects found and fixed during this phase
 

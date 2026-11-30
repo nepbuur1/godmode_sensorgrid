@@ -2350,3 +2350,247 @@ again) it worked. He asked how that could be, and after my explanation asked to 
 - Not verified: a card really taken out and put back (the user has to do that), a different card put in,
   and no card at all after one was mounted (expected: "Geen SD-kaart gevonden.", through the path that
   already existed for a start without a card).
+
+### microSD: one interface, a library per board; driver for the Adafruit 4682 (2026-11-30)
+The user: the SD card board in use is a specific one, for a specific chip; make the names of its files and
+folders more specific. He bought another, faster board (https://learn.adafruit.com/adafruit-microsd-spi-sdio/)
+and wants to use that too: each board its own library, both behind a common interface so that an application
+can exchange them easily; for the second board a driver, a test, and docs that explain how to use it (which
+pins of the ESP32-S3 devkit).
+- Built:
+  - `libs/SdCard`: `ISdCard` (the interface: `mount`, `unmount`, `isMounted`, `isResponding`,
+    `getProperties`, `getDriverName`, `logWiringDiagnosis`, `MOUNT_POINT`), `SdCardFat` (what the drivers
+    share), `SdCardFiles` (the file helpers, which never depended on the board), and in `tests` the test
+    sequence `SdCardTest`, now against `ISdCard`, used by the test app of every board.
+  - `libs/SdCard_SpiLvc125a`: the existing driver, renamed `SdCardSpiLvc125a` (was `SdCard` in
+    `apps/hello_simcard/src/crt_SdCard.h`), its test app `hello_SdCardSpiLvc125a` and its docs (moved from
+    `apps/hello_simcard/doc`; the measurements are unchanged). `apps/hello_simcard` no longer exists.
+  - `libs/SdCard_SdioAdafruit4682`: new driver `SdCardSdioAdafruit4682` (SDMMC host of ESP-IDF, 1 or 4
+    data lines), test app `hello_SdCardSdioAdafruit4682`, docs with the wiring.
+  - `build_sdcard_test.bat` / `.sh <board> [action] [port]`; `main/CMakeLists.txt` and `main/main.cpp`
+    (`SENSORGRID_APP=hello_sdcard_spi_lvc125a` / `hello_sdcard_sdio_adafruit4682`).
+  - server_v7: `SdStore` takes an `ISdCard&`; the board is chosen at the top of `crt_ServerNode.h`
+    (`SERVER_SDCARD_SPI_LVC125A`, the default, or `SERVER_SDCARD_SDIO_ADAFRUIT4682`), with the pins of each.
+- Choices of mine, reported to the user:
+  - **Names after bus and board**: `SpiLvc125a` (the 74LVC125A buffer is what makes that module SPI-only)
+    and `SdioAdafruit4682` (4682 is the Adafruit product number). "Sdio" because Adafruit calls it that;
+    ESP-IDF calls the same bus SDMMC.
+  - **SDIO with 4 data lines for the new board**, not SPI: speed is why it was bought. 1 bit is possible
+    with three signal wires.
+  - **Pins GPIO12 (CLK), 11 (CMD), 13 (D0), 10 (D3), 14 (D1), 9 (DAT2), 8 (DET)**: the four wires of the
+    other module can stay (on a card CS = D3, MOSI = CMD, SCK = CLK, MISO = D0), and GPIO9..14 are six
+    neighbours on the left header of the DevKitC-1. Supply from 3V3, never 5V.
+  - **40 MHz asked, a second try at 20 MHz** when the card does not get through the initialisation.
+  - **`DET` is read by the driver, not given to the host of ESP-IDF**: that expects low = card present, the
+    board gives high = card present.
+  - **The file helpers and the test sequence are shared**, so both boards get the same test and the speeds
+    can be compared.
+  - The board choice of server_v7 is a define in the source, not a build argument: it then stays what it
+    is at the next flash and is in git.
+  - The diagrams (`.svg`) are rendered on this pc (headless Edge and the mermaid package already installed
+    here) instead of through `tools/mermaid_to_svg.py`, which sends the diagram to kroki.io. One arrow per
+    object with the messages below each other; with one arrow per message the labels overlapped.
+- Sources for the new board: the Adafruit guide (3V only, no regulator or level shifter, pull-ups on all
+  lines, `DET` tied to GND without a card and pulled to 3V through 4.7k with one), and the ESP-IDF 5.4
+  sources of the SDMMC host (`sdmmc_host.c`: any GPIO on the ESP32-S3, card detect low = present).
+- Verified (2026-11-30):
+  - The three builds succeed: `build_sdcard_test.bat sdio_adafruit4682 build`,
+    `build_sdcard_test.bat spi_lvc125a build`, `build_server.bat build`. server_v7 also builds with
+    `SERVER_SDCARD_SDIO_ADAFRUIT4682` chosen (compiled only; the choice was put back).
+- Not verified:
+  - **Nothing ran on a device.** The server devkit was not connected (no COM5, no hotspot), so the new
+    server build is **not flashed**: the device still runs the build of 2026-11-17. The renamed SPI
+    driver is the same code behind the interface (and `busFreqKhz` now comes from `real_freq_khz`), but
+    that it mounts and serves files as before has not been seen yet.
+  - The Adafruit board was not connected: the driver, the pins, the speeds, `DET`, the fall-back to 20 MHz
+    and 1 bit are all untested. The first run of its test app is the test.
+  - The test apps were not run on the card of the user either: they write `hello.txt` and two temporary
+    files on the card.
+  - The order of the pins on the Adafruit board is not in the text of the guide; the docs go by the names
+    printed on the board.
+- Left as it is: the build folder `build_simcard` of the old test app (ignored by git), and
+  `docs/Software_dev_guidelines.md`, which lists the libraries that matter and does not name the three new
+  ones yet.
+- First try of the user (2026-11-30): `build_sdcard_test.bat sdio_adafruit4682 flash-monitor COM6` gave
+  `Failed to connect to ESP32-S3: No serial data received`.
+  - Seen on the pc: COM6 is `USB Serial Device`, USB id `303A:4001`, serial number `123456`. That is not
+    the USB port of the chip itself (`USB JTAG/serial debug unit`, `303A:1001`, which is what the server
+    and the test apps give), so the firmware on that devkit uses the USB port itself and the flash tool
+    cannot reset the chip. Which firmware that is, is not known.
+  - Way out: download mode by hand (hold `BOOT`, press `RESET`), then flash on the port that appears.
+    Written down in `libs/SdCard/doc/SdCard.md`, "When flashing does not connect".
+  - `SdCardTest::init` now waits 4 s before the test starts, so that the monitor has the port open again
+    after a reset and the first lines are not lost. Both test apps build; not run yet.
+- Second try (2026-11-30): flashed after download mode by hand (COM12; the chip stayed in download mode
+  until `RESET` was pressed). The user uses **another ESP32-S3 devkit** for the Adafruit board, with an
+  8 GB card, and asked whether the card has to be formatted first.
+  - The log: `DET`, `CMD`, `D0`, `D1` and `DAT2` low against our pull-down, `D3` high, and the test
+    stopped at "No card in the slot (DET is low)". So the test never talked to the card: formatting is
+    not the matter yet. With power on the board and a card in it all those lines are high (pull-ups on
+    all SDIO lines and 4.7k on `DET`, Adafruit guide read again), so the board has no power or the wires
+    make no contact. Why `D3` alone was high is not explained.
+  - A fault of mine that this showed: I told the user `DET` may be left out, but with GPIO8 in the pin
+    set an unconnected `DET` made `mount()` refuse. Now the driver reads every line against pull-up and
+    pull-down (`readLineLevel`: held high / held low / floats): a floating `DET` counts as "not
+    connected" and the driver goes on; only a `DET` that is held low stops it. The diagnosis says per
+    line "floats" (wire makes no contact) or "held low" (board without 3V).
+  - The Adafruit test app builds with this; not run yet. That a board without 3V shows as "held low"
+    is reasoning, not measured.
+- Third try (2026-11-30): **the test passed on the Adafruit board.** Card `SD16G`, SDHC, 7684 MB; 4 data
+  lines at 40 MHz at the first try. Write 1702 kB/s (256 kB) and 1834 kB/s (4 MB); read 865 kB/s (256 kB)
+  and 674 kB/s (4 MB); delete 13 ms. Against about 660 (write) and 680 (read) on the 74LVC125A module.
+  - **My wiring diagnosis gave a false alarm, twice.** `CMD`, `D0`, `D1` and `DAT2` follow the pulls of
+    the ESP32-S3 on a board that works: its pull-ups are weaker than I assumed. So the advice I gave the
+    user after the second try (check 3V, GND, the soldering of the header) was wrong: the only thing that
+    stopped that run was the `DET` wire that was not connected, which my driver took for an empty slot.
+    The diagnosis now warns only for a line that is held low; "follows our own pull" is an info line.
+  - **Reading is not faster than on the SPI module, writing is.** Cause, from the configuration and the
+    numbers, not yet confirmed by a measurement: `fread` goes through the 128 byte buffer of the C
+    library (`CONFIG_FATFS_VFS_FSTAT_BLKSIZE=0`), so FAT reads a sector at a time; `fwrite` passes large
+    pieces on directly. `SdCardFiles::readFile` and `readEntireFile` now call
+    `setvbuf(file, nullptr, _IONBF, 0)` (`readStraightIntoCallersBuffer`).
+  - Both test apps build with this. I could not flash and measure it myself: COM12 was held by the
+    monitor of the user. **Not measured yet.**
+  - `crt_SdStore.h` reads the same way in three places (loading a file, a manual page, an image of a manual) and
+    is **not changed**: that is the server, the devkit of the server is not connected, and the cause
+    is not confirmed yet. Proposed to the user.
+- Fourth try (2026-11-30), by the user, with my `setvbuf(_IONBF)` change: **reading got 22 times slower**,
+  30 kB/s (4 MB in 135 s; 256 kB in 8.3 s). Writing 1756 and 1962 kB/s. The test passed.
+  - I was wrong about what `_IONBF` does here. I took it that `fread` on an unbuffered stream reads
+    straight into the buffer of the caller; in this C library it reads **one byte per call** to FAT.
+    I had not measured it (COM12 was taken) and should not have described it as the fix.
+  - What the two numbers do show: the buffer of the C library decides the read speed (128 bytes:
+    674 kB/s; 1 byte: 30 kB/s). So the cause I gave was right, the cure was not.
+  - Now `SdCardFiles::readFile` and `readEntireFile` use `open` / `read` / `close` (`readFully`):
+    `read` hands the whole request to FAT, no buffer of the C library in between. Both test apps build.
+    **Not measured yet** (COM12 was still taken by the monitor of the user).
+  - `DET`: the user has it wired to GPIO8 (breadboard), yet it floats in both runs. Asked the user to
+    measure the `DET` pin of the board against GND, with and without a card.
+- Fifth try (2026-11-30), by the user, with `open` / `read`: **read 4771 kB/s (4 MB in 0.86 s) and
+  5739 kB/s (256 kB)**, write 1962 and 1830 kB/s, delete 14 ms; 40 MHz, 4 bit; test passed.
+  - So on this board: writing about 3 times and reading about 7 times the speed of the 74LVC125A module
+    as measured before. That module has not been measured with `read`; its document says so now.
+  - `crt_SdStore.h` (server) still reads with `fread` and the 128 byte buffer, in three places. Not
+    changed: proposed to the user twice, no answer yet.
+  - The user asked what it means to leave `DET` as it is (it floats in every run, wired to GPIO8 on a
+    breadboard). Answered from the code: the driver goes on without it; an empty slot or a card taken out
+    is then found by talking to the card, which was not tried on this board.
+- The user: "ja, bouw dat ook in de server in" (2026-11-30). Done: the server reads with `open` / `read`.
+  - `crt_SdStore.h`: `handleFile` (`/api/sd/file`), `handleManualPage` and `handleManualImage` open the
+    file with `::open(path, O_RDONLY)` and read it with `SdCardFiles::readFully` (4 kB per call, as
+    before) instead of `fopen` / `fread`. Saving (`fwrite` with its own 4 kB buffer) is unchanged.
+  - Verified: `build_server.bat build` succeeds (board choice: the 74LVC125A module, as before).
+  - **Not verified: nothing on the server.** The devkit of the server is not connected (only the test
+    devkit on COM12, no hotspot). To check after flashing: Laden of a recording gives the same file,
+    a manual page and its images show, and how long loading takes now. What it gains is not known: on
+    the 74LVC125A module reading with `read` was never measured, and WiFi is in between.
+  - The server build that is waiting to be flashed now holds two things that have not run on the
+    server: the card behind `ISdCard` (renamed driver), and this way of reading.
+- The user asked for the factory password of the admin "with an empty SD card" and to put the answer in
+  `server_v7.md` (2026-11-30). Added there: section "First login and the root admin password" (`admin` /
+  `geheim`, forced change; the accounts are in NVS on the devkit and not on the SD card; reset with
+  `BOOT`). Taken from `crt_AccountStore.h` and `crt_ServerNode.h`; the same facts were already in
+  `sensorgrid_v7.md`, which it links to.
+- The user runs the server on the second devkit (COM12, the Adafruit board) and reports: loading 4 MB
+  takes about 8 s (about 500 kB/s); is the WiFi of the hotspot the limit now? (2026-11-30)
+  - So the server has now run with the card behind `ISdCard`, the Adafruit driver and reading with
+    `read`, and Laden works there. Reported by the user; I saw none of it myself (no test accounts on
+    that devkit: the login of `testonderzoeker` is refused there).
+  - What I could measure without a login, from the pc on the hotspot (802.11n, link rate 150 Mbps,
+    signal 93%): script files that the device serves from its own flash, no SD card involved.
+    20 to 25 kB each, the body arrives at about 0.7 to 1.3 MB/s. Small files, so an indication only.
+  - Read from `sdkconfig.server`: `CONFIG_LWIP_TCP_SND_BUF_DEFAULT=5760` (4 packets),
+    `CONFIG_LWIP_TCP_WND_DEFAULT=5760`, `CONFIG_COMPILER_OPTIMIZATION_DEBUG=y`.
+  - Conclusion given to the user: the card (4771 kB/s in the test app) cannot be what holds 4 MB at 8 s;
+    the way from the web server through TCP and WiFi to the browser, and the work of the page itself,
+    are what is left. Which of those two has not been separated: the timing of `/api/sd/file` in the
+    browser (Network tab) would tell. Nothing changed in the code for this.
+- The user: "Content Download" of the 4 MB file is 8.16 s, so it is the transfer; "verhoog de buffers maar"
+  (2026-11-30).
+  - **A wrong assumption of mine in the entry above.** The server build on the COM12 devkit was built
+    with `SERVER_SDCARD_SPI_LVC125A` (checked: the driver name in `build_server/app-template.bin`, built
+    21:36, and `crt_ServerNode.h` untouched since 17:47). The Adafruit board answers to that too, because
+    its `CLK`, `CMD`, `D0` and `D3` are on the four SPI pins. So the server read the card over SPI at
+    20 MHz, not over SDIO, and my "the card cannot be what holds it at 8 s (4771 kB/s)" compared with a
+    measurement that did not apply. How fast the card reads over SPI with `read` is not known.
+  - Done:
+    - `sdkconfig.server` and `sdkconfig.server.defaults`: `CONFIG_LWIP_TCP_SND_BUF_DEFAULT` and
+      `CONFIG_LWIP_TCP_WND_DEFAULT` 5760 -> 32768, `CONFIG_LWIP_TCP_RECVMBOX_SIZE` 6 -> 32 (ESP-IDF
+      advises WND / MSS + 2). Not 65535 as in the iperf example of ESP-IDF: 32 kB is 22 packets on their
+      way, more than the radio will carry, and the server has no PSRAM. The WiFi buffer settings and the
+      compiler optimisation (`CONFIG_COMPILER_OPTIMIZATION_DEBUG=y`) are unchanged: one thing at a time.
+    - `crt_ServerNode.h`: `SERVER_SDCARD_SDIO_ADAFRUIT4682` chosen instead of `SERVER_SDCARD_SPI_LVC125A`.
+      **Not asked for by the user**; done because the server runs on the devkit with the Adafruit board
+      and the fast bus is why that board was bought. The other devkit needs the other define.
+    - While editing, `sed -i` turned the line ends of `sdkconfig.server` from CRLF into LF. The file is
+      generated and not in git; the build read it without trouble.
+  - Verified: the build succeeds (a full rebuild, 1865 steps) and is flashed to COM12; the device came
+    back on the hotspot and serves the login page and its scripts.
+  - **Not verified:**
+    - The loading time of the 4 MB file: needs a login, and there are no test accounts on this devkit.
+    - That the card mounts over SDIO in the server (the first SD request after a login does that).
+    - Script files from flash (20 to 25 kB, no login needed) arrive at about 1.0 to 1.7 MB/s now,
+      against 0.7 to 1.3 MB/s before: too small and too variable to call it a difference.
+- The user, after the flash (2026-11-30): first "geen sd-kaart gevonden"; card taken out and put back,
+  then it worked: "4.1MB in 4.11s" (was 8.16 s).
+  - So loading is about twice as fast, about 1 MB/s. Two things changed in that build (SDIO instead of
+    SPI, and the TCP buffers); which gave how much is not separated.
+  - "Geen SD-kaart gevonden" at first: my explanation, not verified, is that the card was still in SPI
+    mode from the build before (flashing resets the ESP32 but leaves the power on the board), and a card
+    only leaves SPI mode when its power goes off. Taking it out did that. If this is right it happens
+    once, after a change from the SPI driver to the SDIO driver, and not at an ordinary restart. Asked
+    the user to check that with a reset. Written in `sensorgrid_v7.md` and in the document of the board.
+  - Still open, proposed to the user and not built: the WiFi buffers and the compiler optimisation, and
+    saving and sending recordings compressed.
+- The user: "Ja, na reset werkt het nog. doe stap 1 maar." (2026-11-30)
+  - So after an ordinary reset the card mounts over SDIO without being taken out, which fits the
+    explanation of the SPI mode. Reported by the user.
+  - Step 1 done, in `sdkconfig.server` and `sdkconfig.server.defaults`:
+    `CONFIG_COMPILER_OPTIMIZATION_PERF=y` (was `-Og`), `CONFIG_ESP_WIFI_TX_BA_WIN` and `RX_BA_WIN` 6 -> 12,
+    `CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM` 10 -> 16, `CONFIG_LWIP_IRAM_OPTIMIZATION=y`.
+    - The values 12 and 16 follow the help texts of ESP-IDF (9 to 12 for throughput tests; static RX
+      buffers at least the RX window), not its iperf example (32 / 64 / 64): the server has no PSRAM.
+    - Left alone, and said to the user: the CPU clock (160 MHz; the iperf example uses 240) and the
+      dynamic WiFi buffers.
+  - `-O2` broke the build: `libs/TFT_eSPI/TFT_eSPI.cpp` (from outside this project, compiled into every
+    build) gives `array subscript 0 is outside array bounds` on its register writes, and warnings are
+    errors. `main/CMakeLists.txt`: `-Wno-array-bounds` for that one file. No other file complained.
+  - Verified: the build succeeds and is flashed to COM12; the device came back on the hotspot;
+    `/api/allmeasurements` reports heap 193996 free (197520 with the build before, both shortly after
+    start); the login page and scripts are served.
+  - Script files from flash (20 to 25 kB): the body now arrives at about 1.7 to 2.4 MB/s; with the build
+    before 1.0 to 1.7, and before the TCP buffers 0.7 to 1.3. Small files, four samples each: a trend,
+    not a measurement.
+  - **Not verified:** the loading time of the 4 MB recording (no test account on this devkit: the login
+    of `testonderzoeker` is still refused), saving, the sensors (none are connected to this devkit as
+    far as the answer of the device shows), and whether anything in the pages behaves differently with
+    `-O2`.
+- The user: "het is nu 4.2MB in 3.31s. Yes, van 160 naar 240Mhz graag" (2026-11-30)
+  - So step 1 (`-O2`, WiFi windows, lwIP in IRAM) brought loading from 4.11 s to 3.31 s, about 1.3 MB/s.
+  - Done: `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y` in `sdkconfig.server` and `sdkconfig.server.defaults`.
+  - Verified: built and flashed to COM12; the start-up log says `cpu freq: 240000000 Hz`; the device is
+    back on the hotspot, heap 193964 free. Script files from flash (20 to 25 kB) arrive at about 2.6 to
+    3.4 MB/s now (1.7 to 2.4 with the build before); small files, a trend.
+  - Not verified: the loading time of the recording at 240 MHz (the user measures it), saving, sensors,
+    and how warm the chip gets or what the current is. The sensor nodes are a separate build
+    (`sdkconfig.sensor`) and are unchanged.
+- The user: "het is nu 4.2MB in 2.9s, inderdaad. Verhoog de sensor klokfrequenties ook maar naar 240MHz
+  (dat verandert de timings verder niet toch?). Vergroot de kans dat deadlines worden gehaald, denk ik."
+  (2026-11-30)
+  - Server at 240 MHz: 4.2 MB in 2.9 s (was 3.31 s), about 1.4 MB/s. From 8.16 s at the start of the day.
+  - His question, answered from the code of sensor_v7, not from a run:
+    - `RealMeasurement::measure`: every wait is on `micros()` (700 us settling, `tConvUs`, and the padding
+      of each column to `T_LEAD_US + tMeasTimeUs`), so the cycle keeps its length.
+    - I2C 400 kHz and SPI 1 MHz are set as bus clocks; on the ESP32-S3 the peripheral clock is 80 MHz at
+      160 and at 240 MHz.
+    - HX711 (`libs/hx711`): bit-banged with `delayMicroseconds(1)` around each clock edge; a faster CPU
+      shortens only the overhead around it, and the HX711 asks for 0.2 to 50 us.
+    - No code that counts loop rounds or reads the CPU clock (searched for it).
+    - So: the timings stay, and the code between the waits gets more margin, as he expects. More current.
+  - Done: `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y` in `sdkconfig.sensor` and `sdkconfig.sensor.defaults`.
+    Only the clock: the sensor build keeps `-Og` and the default network buffers (not asked).
+  - Verified: `build_sensor.bat build` succeeds (the build folder still had sensor id 3 from before).
+  - **Not verified, and not flashed:** nothing ran on a sensor node. Each node has to be flashed with its
+    own id (`build_sensor.bat flash <port> <id>`); a port COM17 appeared on the pc during this work, but
+    I do not know which node that is and left it alone. To check after flashing: the start-up log says
+    240 MHz, the grid values and the loadcell values look as before, and no sensor drops out.

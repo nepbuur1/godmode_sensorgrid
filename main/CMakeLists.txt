@@ -119,8 +119,14 @@ set(COMPONENT_ADD_INCLUDEDIRS
 
 "../apps/pong/pong"
 
-# Standalone hardware test app (phase 7b)
-"../apps/hello_simcard/src"
+# microSD card: the common interface, the driver per board, and their test apps
+# (libs/SdCard/doc/SdCard.md)
+"../libs/SdCard/src"
+"../libs/SdCard/tests"
+"../libs/SdCard_SpiLvc125a/src"
+"../libs/SdCard_SpiLvc125a/tests/hello_SdCardSpiLvc125a"
+"../libs/SdCard_SdioAdafruit4682/src"
+"../libs/SdCard_SdioAdafruit4682/tests/hello_SdCardSdioAdafruit4682"
 
 # Sensor Grid apps (sensorgrid_v7) - listed first: latest crt_SensorGridPacket.h
 "../apps/sensorgrid_v7/sensorgrid_common"
@@ -176,9 +182,16 @@ set(COMPONENT_ADD_INCLUDEDIRS
 
 register_component()
 
+# TFT_eSPI (a library from outside this project) writes to hardware registers through fixed
+# addresses. With the compiler optimising for speed (-O2, sdkconfig.server since 2026-11-30)
+# GCC reports those as "array subscript 0 is outside array bounds", and warnings are errors here.
+# Switched off for that one file only.
+set_source_files_properties("../libs/TFT_eSPI/TFT_eSPI.cpp" PROPERTIES COMPILE_OPTIONS "-Wno-array-bounds")
+
 # App-selectie en sensor-id via CMake-cachevariabelen, gezet door build_server.bat /
 # build_sensor.bat (en de .sh-varianten):
-#   idf.py -D SENSORGRID_APP=server_v7|sensor_v7|client_v7|hello_simcard  ->  #define SENSORGRID_APP_<NAAM> 1
+#   idf.py -D SENSORGRID_APP=server_v7|sensor_v7|client_v7|hello_sdcard_spi_lvc125a|hello_sdcard_sdio_adafruit4682
+#                                                            ->  #define SENSORGRID_APP_<NAAM> 1
 #   idf.py -D SENSORGRID_SENSOR_ID=<n>                       ->  #define SENSORGRID_SENSOR_ID <n>
 # Zonder deze variabelen geldt de handmatige selectie in main.cpp (en SENSOR_ID in sensor_v7_ino.h).
 if(DEFINED SENSORGRID_APP AND NOT "${SENSORGRID_APP}" STREQUAL "")

@@ -105,21 +105,25 @@ namespace crt
 //#include <sensor_v5.ino>
 //#include <client_v5.ino>
 
-// **** Standalone hardware test app (phase 7b) ****
-// Ook te kiezen met idf.py -D SENSORGRID_APP=hello_simcard (zie het blok hieronder).
-//#include <hello_simcard.ino>
+// **** Test apps van de microSD-kaart, een per boardje (libs/SdCard/doc/SdCard.md) ****
+// Ook te kiezen met build_sdcard_test.bat (idf.py -D SENSORGRID_APP=hello_sdcard_..., zie het blok hieronder).
+//#include <hello_SdCardSpiLvc125a.ino>
+//#include <hello_SdCardSdioAdafruit4682.ino>
 
 // **** Sensor Grid apps (sensorgrid_v7) ****
 // Selectie via build_server.bat / build_sensor.bat (idf.py -D SENSORGRID_APP=server_v7|sensor_v7|
-// client_v7|hello_simcard, zie main/CMakeLists.txt). Zonder die variabele geldt de handmatige keuze hieronder.
+// client_v7|hello_sdcard_spi_lvc125a|hello_sdcard_sdio_adafruit4682, zie main/CMakeLists.txt). Zonder die
+// variabele geldt de handmatige keuze hieronder.
 #if defined(SENSORGRID_APP_SERVER_V7)
 #include <server_v7.ino>
 #elif defined(SENSORGRID_APP_SENSOR_V7)
 #include <sensor_v7.ino>
 #elif defined(SENSORGRID_APP_CLIENT_V7)
 #include <client_v7.ino>
-#elif defined(SENSORGRID_APP_HELLO_SIMCARD)
-#include <hello_simcard.ino>
+#elif defined(SENSORGRID_APP_HELLO_SDCARD_SPI_LVC125A)
+#include <hello_SdCardSpiLvc125a.ino>
+#elif defined(SENSORGRID_APP_HELLO_SDCARD_SDIO_ADAFRUIT4682)
+#include <hello_SdCardSdioAdafruit4682.ino>
 #else
 #include <server_v7.ino>
 //#include <sensor_v7.ino>

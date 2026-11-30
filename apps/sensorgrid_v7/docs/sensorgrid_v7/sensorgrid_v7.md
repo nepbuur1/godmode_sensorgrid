@@ -640,12 +640,12 @@ The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`)
 
 **Taking the card out and putting it back (since 2026-11-17).** The card can be taken out while the server runs, for example to copy new manuals onto it with a pc, and put back without a restart.
 
-- Before every use of the card (`ensureMounted` in `crt_SdStore.h`: a list, a file, a save, a manual page or one of its images) the server asks the card for its status (`SdCard::isResponding`, one short SPI command, CMD13). A card that is ready answers with 0.
+- Before every use of the card (`ensureMounted` in `crt_SdStore.h`: a list, a file, a save, a manual page or one of its images) the server asks the card whether it still answers (`ISdCard::isResponding`, one short command, CMD13). On the 74LVC125A module (SPI) a card that is ready answers with 0.
 - A card that was out has lost its power and with that its initialisation: it does not answer until it is initialised again. Then the server unmounts and mounts again at once, and goes on with the request. That takes about 1.5 s once.
 - Unmounting is needed, a new initialisation under the old mount would not do: FAT keeps sectors of the card as it was in memory, and the card may have changed in the pc.
 - With no card in the slot the mount fails and the request gets "Geen SD-kaart gevonden."; after that the server looks for a card at most every 5 s, on a request that needs it.
 - Before this, the server only knew "mounted once": after a swap every file action failed (a manual page said "Het bestand staat niet op de SD-kaart.") until the server was restarted.
-- `sdmmc_get_status()` of ESP-IDF is not used for this: over SPI it does not look at the first answer byte, so a card that answers "idle" counts as fine.
+- The SPI driver does not use `sdmmc_get_status()` of ESP-IDF for this: over SPI it does not look at the first answer byte, so a card that answers "idle" counts as fine. The SDIO driver of the Adafruit board does use it (there a card that lost its power does not answer at all), and looks at the `DET` pin first.
 - A card taken out *during* a save makes that save fail with its own message; the file on the pc of an Onderzoeker is there anyway.
 
 **Folder structure** (created at mount; a patient folder at its first save):
@@ -700,8 +700,31 @@ The server stores recordings and snapshots on its microSD card (`crt_SdStore.h`)
 A Gebruiker can only list and read `patientmetingen`. `current_state` can be read by every role (Patient Meten and Grid Kalibreren load it when they open) and written by an Admin or an Onderzoeker (Herkalibreer saves the calibration); a save there replaces the file and keeps the previous version as `<name>.bak`, which is also what a read falls back to if the file itself is missing. An Onderzoeker is allowed more by the server (as before), but the page only offers patient measurements. Download and Upload to and from the pc never touch the server; in a user mode they are only hidden.
 
 **Hardware and configuration:**
-- The SPI driver is `SdCard` from `apps/hello_simcard/src/crt_SdCard.h`, with the wiring tested there: CS GPIO10, MOSI GPIO11, SCLK GPIO12, MISO GPIO13 (SPI2 IO_MUX pins), module fed from 5V, 20 MHz (see `hello_simcard.md`). A later switch to an SDMMC breakout (e.g. Adafruit 4682) only changes how `SdCard` mounts; `SdStore` works with ordinary file paths under `/sdcard`.
-- Measured with hello_simcard: about 660 kB/s writing and 680 kB/s reading, so a 5 MB recording takes about 8 s. During a save or load the server does not poll the sensors, so a long save can turn the sensor status bar red for a moment.
+- **Two boards, one interface (since 2026-11-30).** `SdStore` works with a `crt::ISdCard&` (`libs/SdCard`) and with ordinary file paths under `/sdcard`. Which microSD board is connected is chosen at the top of `crt_ServerNode.h`, with exactly one of two defines; the pins of each are in that file. See `libs/SdCard/doc/SdCard.md`.
+  - `SERVER_SDCARD_SPI_LVC125A`: the 5V module with AMS1117 + 74LVC125A, driver `SdCardSpiLvc125a` (`libs/SdCard_SpiLvc125a`; until 2026-11-30 `SdCard` in `apps/hello_simcard`). CS GPIO10, MOSI GPIO11, SCLK GPIO12, MISO GPIO13 (SPI2 IO_MUX pins), fed from 5V, 20 MHz.
+  - `SERVER_SDCARD_SDIO_ADAFRUIT4682`: the Adafruit 4682 breakout, driver `SdCardSdioAdafruit4682` (`libs/SdCard_SdioAdafruit4682`), SDIO with 4 data lines. CLK GPIO12, CMD GPIO11, D0 GPIO13, D1 GPIO14, DAT2 GPIO9, D3 GPIO10, DET GPIO8, **fed from 3V3, never 5V**; 40 MHz, or 20 MHz when the card does not manage that. **This one is chosen in the source since 2026-11-30**, because the server then ran on the second devkit, which has this board. The first devkit, with the 74LVC125A module, needs the other define before it is flashed.
+  - The Adafruit board also works with the SPI define: its `CLK`, `CMD` (`SI`), `D0` (`SO`) and `D3` (`CS`) are on the four SPI pins. That is how the server ran on it for a while on 2026-11-30, without anyone noticing: the card then goes over SPI at 20 MHz, not over four data lines.
+- **TCP buffers (since 2026-11-30).** `sdkconfig.server` (and `sdkconfig.server.defaults`, for a new configuration): `CONFIG_LWIP_TCP_SND_BUF_DEFAULT=32768`, `CONFIG_LWIP_TCP_WND_DEFAULT=32768`, `CONFIG_LWIP_TCP_RECVMBOX_SIZE=32` (were 5760, 5760 and 6, the defaults of ESP-IDF). With the defaults at most four packets are on their way at a time, and loading a 4 MB recording through the hotspot took 8.2 s ("Content Download" in the browser, about 500 kB/s). With the larger buffers and the card over SDIO (both changed in the same build): **4.1 MB in 4.11 s, about 1 MB/s** (measured by the user, 2026-11-30). Which of the two changes gave how much has not been separated. The card itself reads at about 4.7 MB/s in the test app, so the transfer is still what limits loading. `sdkconfig.server` is not in git; the defaults file is.
+- **Compiler and WiFi settings for throughput (since 2026-11-30, the step after the TCP buffers).** In `sdkconfig.server` and `sdkconfig.server.defaults`: `CONFIG_COMPILER_OPTIMIZATION_PERF=y` (`-O2`; it was the default, `-Og`), `CONFIG_ESP_WIFI_TX_BA_WIN=12` and `CONFIG_ESP_WIFI_RX_BA_WIN=12` (were 6; ESP-IDF names 9 to 12 for throughput tests), `CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=16` (was 10; ESP-IDF: at least the RX window) and `CONFIG_LWIP_IRAM_OPTIMIZATION=y`. The dynamic WiFi buffers (32) are unchanged.
+  - **CPU clock 240 MHz** instead of 160 (`CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y`, asked for by the user after the step above): more throughput, more current. The start-up log shows `cpu freq: 240000000 Hz`.
+  - Loading a recording of about 4 MB through the hotspot ("Content Download" in the browser, measured by the user on the devkit with the Adafruit board):
+
+    | build | time | about |
+    |---|---|---|
+    | SPI driver, default TCP buffers | 8.16 s (4 MB) | 0.5 MB/s |
+    | SDIO driver, TCP buffers 32768 | 4.11 s (4.1 MB) | 1.0 MB/s |
+    | + `-O2`, WiFi windows, lwIP in IRAM | 3.31 s (4.2 MB) | 1.3 MB/s |
+    | + 240 MHz | 2.9 s (4.2 MB) | 1.4 MB/s |
+
+  - **The sensor nodes are built for 240 MHz too (since 2026-11-30)**: `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y` in `sdkconfig.sensor` and `sdkconfig.sensor.defaults`; nothing else of the sensor configuration changed (it keeps `-Og` and the default buffers). The waits of the measurement do not depend on the CPU clock: `RealMeasurement::measure` waits on `micros()` (settling 700 us, the conversion time, and the padding of each column to a fixed cycle), the I2C (400 kHz) and SPI (1 MHz) clocks come from the peripheral clock, and the HX711 is clocked with `delayMicroseconds(1)`, whose pulses stay within what the HX711 allows. What does change: the code between the waits is done sooner, so there is more margin before a wait is overrun. This was read in the code and the sensor build succeeds; **it has not run on a sensor node**, so that the measured values and the loadcell values are the same as at 160 MHz has not been seen.
+
+  - With `-O2` the file `TFT_eSPI.cpp` (a library from outside, compiled into every build) stops the build on `array-bounds` warnings; `main/CMakeLists.txt` switches that warning off for that one file.
+  - The test apps of the SD card boards share `sdkconfig.server`, so they are built with `-O2` from now on too; the speeds in their documents were measured with `-Og`.
+  - Seen on the device after flashing: it starts, serves pages, free heap 194 kB (197.5 kB before), the same at 240 MHz.
+- **After a change of board choice: take the power off once.** A card that was used over SPI stays in SPI mode until it loses its power; a reset of the ESP32 or flashing does not do that. Seen on 2026-11-30: the first build with the SDIO driver, flashed over a build with the SPI driver, said "Geen SD-kaart gevonden" until the card was taken out and put back. That it was this and not something else is reasoning from how SD cards work; it was not tried a second time. After an ordinary reset with the SDIO build the card mounts without being taken out (tried by the user).
+  - The same FAT32 card works in both boards.
+- **Files are read with `open` / `read`, not `fopen` / `fread` (since 2026-11-30).** `fread` fetches a file through the buffer of the C library, 128 bytes at a time with this configuration, and that held reading back to about 680 kB/s whatever the board. With `read` (`SdCardFiles::readFully`, 4 kB per call) the test app of the Adafruit board went from 674 to 4771 kB/s. The three places that read a file use it: loading a file (`/api/sd/file`), a manual page and an image of a manual. Saving still uses `fwrite`, which passes large pieces on directly. Built; not yet run on the server, and what it gains there (with WiFi in between, and on the 74LVC125A module) has not been measured.
+- Measured with the test app of the 74LVC125A module, while it still read with `fread`: about 660 kB/s writing and 680 kB/s reading, so a 5 MB recording takes about 8 s. During a save or load the server does not poll the sensors, so a long save can turn the sensor status bar red for a moment.
 - A missing card is not fatal: the API answers "Geen SD-kaart gevonden." (503), and the server looks for a card again on later requests (at most every 5 s).
 - `sdkconfig.server`: long file names (`CONFIG_FATFS_LFN_HEAP`, `MAX_LFN=255`), and a main task stack of 8192 bytes (`CONFIG_ESP_MAIN_TASK_STACK_SIZE`). The default 3584 overflowed while mounting the card, because `setup()`, `loop()` and the web handlers run on that task.
 
@@ -806,7 +829,7 @@ The Grid View is one HTML page with a stylesheet and separate scripts (kept apar
 | `/account.js`, `/account.css` | `crt_AccountHtml.h` | login check, navigation bar, user menu (shared by all pages) |
 | `/oeps`, and the guard inside every page | `crt_PageGuard.h` | the page "Oeps, het navigeren mislukte" (`OOPS_HTML`) and the inline page guard (`CRT_PAGE_GUARD`), see *The page guard* |
 
-On the server side: `crt_ServerNode.h` (routes, measurement APIs), `crt_AccountWeb.h` / `crt_AccountStore.h` (accounts, sessions), `crt_SdStore.h` (SD card API), `crt_HomeHtml.h` (Home), `crt_IndexHtml.h` (`/test`).
+On the server side: `crt_ServerNode.h` (routes, measurement APIs), `crt_AccountWeb.h` / `crt_AccountStore.h` (accounts, sessions), `crt_SdStore.h` (SD card API; the card driver itself is in `libs/SdCard*`), `crt_HomeHtml.h` (Home), `crt_IndexHtml.h` (`/test`).
 
 ### Monitoring serial output
 

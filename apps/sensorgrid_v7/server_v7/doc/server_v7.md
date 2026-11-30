@@ -69,6 +69,17 @@ Server node app for the sensorgrid. Runs a WiFi access point and actively polls 
   - ? reassemble multi-packet DATA into reassemblyBuffer
   - ? set newDataReceived when all packets received
 
+## First login and the root admin password
+
+- **First login on a devkit that never ran the server:** user name `admin`, password `geheim`. Right after logging in a new password must be chosen.
+- **The accounts are not on the SD card.** They are stored in the flash memory of the devkit (NVS, namespace `accounts`). So:
+  - another or an empty SD card changes nothing about who can log in;
+  - another devkit starts with only `admin` / `geheim`: accounts made on the first devkit are not on it;
+  - flashing a new build keeps the accounts (only the bootloader, the app and the partition table are written).
+- **Own admin password lost:** restart the device, wait until it has started, and then, within the first 10 seconds, hold `BOOT` for 2 seconds. The LED turns blue briefly and `geheim` applies again, with a forced change at the next login. Do not hold `BOOT` while the chip comes out of reset: that starts the ROM download mode instead.
+
+More about accounts and roles: [sensorgrid_v7.md](../../docs/sensorgrid_v7/sensorgrid_v7.md), "Login and user accounts".
+
 ## Known Limitations
 
 ### Grid HTML page size limit (~67 KB)

@@ -4,3 +4,7 @@ CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_sensor_8mb.csv"
 CONFIG_PARTITION_TABLE_FILENAME="partitions_sensor_8mb.csv"
+# Processor op 240 MHz in plaats van 160 MHz (2026-11-30, op verzoek): meer marge voor de
+# meetcyclus en het antwoord op een POLL. De wachttijden in de meting zijn kloktijd (micros),
+# die veranderen hier niet door. Meer stroom.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y

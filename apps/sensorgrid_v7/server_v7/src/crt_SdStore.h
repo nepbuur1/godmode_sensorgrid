@@ -7,8 +7,11 @@
 #include <WebServer.h>
 #include <uri/UriBraces.h>
 #include <dirent.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <sys/stat.h>
-#include <crt_SdCard.h>       // apps/hello_simcard/src: the SPI card driver, tested there
+#include <crt_ISdCard.h>      // libs/SdCard: the card, whatever board it is on (chosen in crt_ServerNode.h)
+#include <crt_SdCardFiles.h>  // readFully: files are read with open/read, not fopen/fread (see there why)
 #include "crt_AccountWeb.h"
 #include "crt_LazyImg.h"
 
@@ -49,7 +52,7 @@ namespace crt
 
 		WebServer& server;
 		AccountWeb& accounts;
-		SdCard card;
+		ISdCard& card;
 		unsigned long lastMountTryMs;
 		bool mountTried;
 
@@ -158,7 +161,7 @@ namespace crt
 
 		static String fullPath(const String& rel)
 		{
-			return String(SdCard::MOUNT_POINT) + "/" + rel;
+			return String(ISdCard::MOUNT_POINT) + "/" + rel;
 		}
 
 		// --- card ---
@@ -173,7 +176,7 @@ namespace crt
 		}
 
 		// Is there a card that can be used right now? Every handler asks this before it touches a file.
-		//  - Mounted: the card is asked whether it still answers (SdCard::isResponding). A card
+		//  - Mounted: the card is asked whether it still answers (ISdCard::isResponding). A card
 		//    that was taken out and put back (to copy new manuals onto it, say) does not: then
 		//    it is unmounted and mounted again at once, so the swap needs no restart of the
 		//    server, and what FAT remembered of the card as it was is dropped.
@@ -194,8 +197,9 @@ namespace crt
 			lastMountTryMs = millis();
 			if (!card.mount()) return false;
 			createFolders();
-			SdCard::Properties p = card.getProperties();
-			ESP_LOGI("SdStore", "SD card %s mounted, %llu MB", p.name, p.capacityBytes / (1024ULL * 1024ULL));
+			ISdCard::Properties p = card.getProperties();
+			ESP_LOGI("SdStore", "SD card %.8s mounted, %llu MB (%s, %d kHz)", p.name,
+				p.capacityBytes / (1024ULL * 1024ULL), card.getDriverName(), p.busFreqKhz);
 			return true;
 		}
 
@@ -281,21 +285,21 @@ namespace crt
 			struct stat st;
 			// current_state: a power cut during a save can leave only the previous version (.bak)
 			if (folder == Folder::CurrentState && stat(path.c_str(), &st) != 0) path += ".bak";
-			FILE* f = (stat(path.c_str(), &st) == 0) ? fopen(path.c_str(), "rb") : nullptr;
-			if (f == nullptr) { sendError(404, "Bestand niet gevonden."); return; }
+			int fd = (stat(path.c_str(), &st) == 0) ? ::open(path.c_str(), O_RDONLY) : -1;
+			if (fd < 0) { sendError(404, "Bestand niet gevonden."); return; }
 
 			uint8_t* buf = (uint8_t*)malloc(IO_BUFFER_SIZE);
-			if (buf == nullptr) { fclose(f); sendError(500, "Te weinig geheugen."); return; }
+			if (buf == nullptr) { ::close(fd); sendError(500, "Te weinig geheugen."); return; }
 			server.setContentLength(st.st_size);
 			server.sendHeader("Cache-Control", "no-store");
 			server.send(200, "application/json", "");
 			size_t n;
-			while ((n = fread(buf, 1, IO_BUFFER_SIZE, f)) > 0)
+			while ((n = SdCardFiles::readFully(fd, buf, IO_BUFFER_SIZE)) > 0)
 			{
 				server.sendContent((const char*)buf, n);
 			}
 			free(buf);
-			fclose(f);
+			::close(fd);
 		}
 
 		// --- the user manual and the quickstart guide, read from the card ---
@@ -419,10 +423,10 @@ namespace crt
 			String name = docName(kind, role);
 			String rel = String(MANUAL_DIR) + "/" + name + "/" + name + ".html";
 			if (!ensureMounted()) { sendManualMissing(kind, "Geen SD-kaart gevonden.", rel); return; }
-			FILE* f = fopen(fullPath(rel).c_str(), "rb");
-			if (f == nullptr) { sendManualMissing(kind, "Het bestand staat niet op de SD-kaart.", rel); return; }
+			int fd = ::open(fullPath(rel).c_str(), O_RDONLY);
+			if (fd < 0) { sendManualMissing(kind, "Het bestand staat niet op de SD-kaart.", rel); return; }
 			char* buf = (char*)malloc(IO_BUFFER_SIZE);
-			if (buf == nullptr) { fclose(f); server.send(500, "text/plain", "Te weinig geheugen."); return; }
+			if (buf == nullptr) { ::close(fd); server.send(500, "text/plain", "Te weinig geheugen."); return; }
 
 			// the length is not known in advance (the filter adds text): sent in chunks
 			server.setContentLength(CONTENT_LENGTH_UNKNOWN);
@@ -430,13 +434,13 @@ namespace crt
 			server.send(200, "text/html", "");
 			LazyImgFilter filter(manualSink, &server);
 			size_t n;
-			while ((n = fread(buf, 1, IO_BUFFER_SIZE, f)) > 0)
+			while ((n = SdCardFiles::readFully(fd, (uint8_t*)buf, IO_BUFFER_SIZE)) > 0)
 			{
 				filter.feed(buf, n);
 			}
 			server.sendContent("");   // ends the chunked answer
 			free(buf);
-			fclose(f);
+			::close(fd);
 		}
 
 		void handleManualImage(DocKind kind, const String& file)
@@ -448,29 +452,29 @@ namespace crt
 			if (!ensureMounted()) { server.send(503, "text/plain", "Geen SD-kaart gevonden."); return; }
 			String path = fullPath(String(MANUAL_DIR) + "/" + docName(kind, role) + "/img/" + file);
 			struct stat st;
-			FILE* f = (stat(path.c_str(), &st) == 0) ? fopen(path.c_str(), "rb") : nullptr;
-			if (f == nullptr) { server.send(404, "text/plain", "Niet gevonden."); return; }
+			int fd = (stat(path.c_str(), &st) == 0) ? ::open(path.c_str(), O_RDONLY) : -1;
+			if (fd < 0) { server.send(404, "text/plain", "Niet gevonden."); return; }
 
 			String etag = String("\"") + String((unsigned long)st.st_size) + "-" + String((unsigned long)st.st_mtime) + "\"";
 			server.sendHeader("ETag", etag);
 			server.sendHeader("Cache-Control", "no-cache");   // keep it, but ask whether it is still the same
 			if (server.header("If-None-Match") == etag)
 			{
-				fclose(f);
+				::close(fd);
 				server.send(304, type, "");
 				return;
 			}
 			uint8_t* buf = (uint8_t*)malloc(IO_BUFFER_SIZE);
-			if (buf == nullptr) { fclose(f); server.send(500, "text/plain", "Te weinig geheugen."); return; }
+			if (buf == nullptr) { ::close(fd); server.send(500, "text/plain", "Te weinig geheugen."); return; }
 			server.setContentLength(st.st_size);
 			server.send(200, type, "");
 			size_t n;
-			while ((n = fread(buf, 1, IO_BUFFER_SIZE, f)) > 0)
+			while ((n = SdCardFiles::readFully(fd, buf, IO_BUFFER_SIZE)) > 0)
 			{
 				server.sendContent((const char*)buf, n);
 			}
 			free(buf);
-			fclose(f);
+			::close(fd);
 		}
 
 		void redirectTo(const char* url)
@@ -606,10 +610,8 @@ namespace crt
 		}
 
 	public:
-		SdStore(WebServer& webServer, AccountWeb& accountWeb,
-				gpio_num_t pinCs, gpio_num_t pinMosi, gpio_num_t pinMiso, gpio_num_t pinSclk, int freqKhz)
-			: server(webServer), accounts(accountWeb),
-			  card(pinCs, pinMosi, pinMiso, pinSclk, freqKhz),
+		SdStore(WebServer& webServer, AccountWeb& accountWeb, ISdCard& sdCard)
+			: server(webServer), accounts(accountWeb), card(sdCard),
 			  lastMountTryMs(0), mountTried(false),
 			  saveFile(nullptr), saveStatus(0), saveSeen(false), saveReplace(false)
 		{

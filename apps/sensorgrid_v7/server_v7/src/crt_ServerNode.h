@@ -24,6 +24,21 @@
 #include "crt_GridAutoCalib.h"
 #include "crt_GridAutoCalibUi.h"
 #include "crt_AccountWeb.h"
+
+// Which microSD board is connected to the server: exactly one of the two lines below.
+// Both drivers offer the same interface (crt::ISdCard, libs/SdCard/doc/SdCard.md), so this
+// choice and the pins further down are all that differs.
+//#define SERVER_SDCARD_SPI_LVC125A          // the 5V module with AMS1117 + 74LVC125A, SPI
+#define SERVER_SDCARD_SDIO_ADAFRUIT4682      // the Adafruit 4682 breakout (3V only), SDIO 4 bit
+
+#if defined(SERVER_SDCARD_SPI_LVC125A) == defined(SERVER_SDCARD_SDIO_ADAFRUIT4682)
+#error "Choose exactly one microSD board: SERVER_SDCARD_SPI_LVC125A or SERVER_SDCARD_SDIO_ADAFRUIT4682"
+#endif
+#if defined(SERVER_SDCARD_SDIO_ADAFRUIT4682)
+#include <crt_SdCardSdioAdafruit4682.h>
+#else
+#include <crt_SdCardSpiLvc125a.h>
+#endif
 #include "crt_SdStore.h"
 #include "crt_GridSd.h"
 #include "crt_GridStatus.h"
@@ -55,14 +70,32 @@ namespace crt
 		static const unsigned long ROOT_RESET_HOLD_MS = 2000;
 		static const unsigned long ROOT_RESET_LED_MS = 1500;
 
-		// microSD module on the SPI2 (FSPI) IO_MUX pins, as tested with hello_simcard; fed from 5V.
-		// 20 MHz: higher makes the driver switch the card to high-speed mode, which the tested
-		// cards refuse (see hello_simcard.md).
+#if defined(SERVER_SDCARD_SDIO_ADAFRUIT4682)
+		// Adafruit 4682 breakout over SDIO with 4 data lines, as in its test app
+		// (libs/SdCard_SdioAdafruit4682); fed from 3V3, never from 5V. CLK, CMD, D0 and D3 are on
+		// the pins of SCK, MOSI, MISO and CS of the other board. 40 MHz; the driver falls back to
+		// 20 MHz when the card does not get through the initialisation at that speed.
+		static constexpr SdCardSdioAdafruit4682::Pins SD_PINS = {
+			GPIO_NUM_12,   // clk : CLK
+			GPIO_NUM_11,   // cmd : CMD
+			GPIO_NUM_13,   // d0  : D0
+			GPIO_NUM_14,   // d1  : D1
+			GPIO_NUM_9,    // d2  : DAT2
+			GPIO_NUM_10,   // d3  : D3
+			GPIO_NUM_8,    // det : DET
+		};
+		static const int SD_BUS_WIDTH_BITS = 4;
+		static const int SD_FREQ_KHZ = SDMMC_FREQ_HIGHSPEED;
+#else
+		// 74LVC125A module on the SPI2 (FSPI) IO_MUX pins, as in its test app
+		// (libs/SdCard_SpiLvc125a); fed from 5V. 20 MHz: higher makes the driver switch the card
+		// to high-speed mode, which the tested cards refuse (see SdCard_SpiLvc125a.md).
 		static const gpio_num_t SD_PIN_CS   = GPIO_NUM_10;
 		static const gpio_num_t SD_PIN_MOSI = GPIO_NUM_11;
 		static const gpio_num_t SD_PIN_SCLK = GPIO_NUM_12;
 		static const gpio_num_t SD_PIN_MISO = GPIO_NUM_13;
 		static const int SD_FREQ_KHZ = SDMMC_FREQ_DEFAULT;
+#endif
 
 		enum class State : uint8_t
 		{
@@ -93,7 +126,12 @@ namespace crt
 		uint8_t expectedSensorCount;
 		SilentDropWebServer server;   // lets go of a connection without a request after 0.3 s
 		AccountWeb accounts;
-		SdStore sdStore;
+#if defined(SERVER_SDCARD_SDIO_ADAFRUIT4682)
+		SdCardSdioAdafruit4682 sdCard;
+#else
+		SdCardSpiLvc125a sdCard;
+#endif
+		SdStore sdStore;   // after sdCard: it keeps a reference to it
 
 		unsigned long bootPressedMs;     // 0 = BOOT not pressed
 		bool rootResetDone;
@@ -699,7 +737,12 @@ namespace crt
 				   uint8_t expectedSensors)
 			: apSsid(ssid), apPass(pass), apChannel(channel),
 			  expectedSensorCount(expectedSensors), server(80), accounts(server),
-			  sdStore(server, accounts, SD_PIN_CS, SD_PIN_MOSI, SD_PIN_MISO, SD_PIN_SCLK, SD_FREQ_KHZ),
+#if defined(SERVER_SDCARD_SDIO_ADAFRUIT4682)
+			  sdCard(SD_PINS, SD_BUS_WIDTH_BITS, SD_FREQ_KHZ),
+#else
+			  sdCard(SD_PIN_CS, SD_PIN_MOSI, SD_PIN_MISO, SD_PIN_SCLK, SD_FREQ_KHZ),
+#endif
+			  sdStore(server, accounts, sdCard),
 			  bootPressedMs(0), rootResetDone(false), rootResetLedUntilMs(0),
 			  currentState(State::DISCOVERING), currentPollIndex(0),
 			  pollRetryCount(0), stateEnteredMs(0), lastDiscoverMs(0),

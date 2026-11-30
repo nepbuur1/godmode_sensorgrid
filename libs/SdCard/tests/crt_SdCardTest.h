@@ -3,12 +3,17 @@
 #pragma once
 #include <Arduino.h>
 #include "esp_timer.h"
-#include "crt_SdCard.h"
+#include <crt_ISdCard.h>
+#include <crt_SdCardFiles.h>
 
 namespace crt
 {
 	// Orchestrates the use case "prove that the microSD card works":
 	// runs the test sequence once at startup and reports the verdict.
+	// Works on any ISdCard, so every board gets the same sequence and the measured speeds can be
+	// compared. The test app of each board (libs/SdCard_<board>/tests) makes the card object.
+	// It writes hello.txt in the root of the card and leaves it there; the two larger test
+	// files are deleted again. Nothing else on the card is touched.
 	class SdCardTest
 	{
 	private:
@@ -19,13 +24,14 @@ namespace crt
 		static const size_t BIG_SIZE = CHUNK_SIZE * BIG_CHUNK_COUNT;
 		static const size_t MAX_DIR_ENTRIES = 32;
 		static const unsigned long LED_FLASH_INTERVAL_MS = 500;
+		static const unsigned long START_DELAY_MS = 4000;            // time for the monitor to open the port
 
 		static constexpr const char* SMALL_FILE = "/sdcard/hello.txt";
 		static constexpr const char* LARGE_FILE = "/sdcard/speed.bin";
 		static constexpr const char* BIG_FILE = "/sdcard/big4mb.bin";
-		static constexpr const char* SMALL_FILE_CONTENTS = "Hello simcard! - written by hello_simcard.";
+		static constexpr const char* SMALL_FILE_CONTENTS = "Hello SD card! - written by crt::SdCardTest.";
 
-		SdCard& sdCard;
+		ISdCard& sdCard;
 		bool allTestsPassed;
 		bool testsCompleted;
 		uint8_t* chunkBuffer;        // scratch buffer, heap allocated to keep it off the stack
@@ -33,7 +39,7 @@ namespace crt
 		bool ledOn;
 
 	public:
-		SdCardTest(SdCard& sdCard) :
+		SdCardTest(ISdCard& sdCard) :
 			sdCard(sdCard), allTestsPassed(false), testsCompleted(false),
 			chunkBuffer(nullptr), lastLedToggleMs(0), ledOn(false)
 		{
@@ -42,6 +48,11 @@ namespace crt
 		void init()
 		{
 			neopixelWrite(RGB_BUILTIN, 0, 0, 0);
+
+			// The console is the USB port of the chip itself, and that port disappears and comes
+			// back at every reset. Wait until the monitor has it open again; otherwise the first
+			// lines (wiring diagnosis, mount) are lost, certainly after a reset with the button.
+			delay(START_DELAY_MS);
 
 			chunkBuffer = (uint8_t*)malloc(CHUNK_SIZE);
 			if (chunkBuffer == nullptr)
@@ -81,14 +92,16 @@ namespace crt
 	private:
 		void runAllTests()
 		{
+			ESP_LOGI("SdCardTest", "Driver: %s", sdCard.getDriverName());
 			ESP_LOGI("SdCardTest", "--- 1/8 mounting the card ---");
-			probeWiring();
+			// Separates "the board is not electrically there" from "the card is not answering".
+			sdCard.logWiringDiagnosis();
 			if (!sdCard.mount())
 			{
 				finish(false);
 				return;
 			}
-			ESP_LOGI("SdCardTest", "Mounted on %s", SdCard::MOUNT_POINT);
+			ESP_LOGI("SdCardTest", "Mounted on %s", ISdCard::MOUNT_POINT);
 
 			bool passed = true;
 			passed = reportProperties() && passed;
@@ -107,32 +120,16 @@ namespace crt
 			finish(passed);
 		}
 
-		// Separates "the module is not electrically there" from "the card is not answering".
-		// The card is initialised at 400kHz whatever we ask for later, so a failure to mount
-		// is never a matter of the clock speed - it is power or wiring.
-		void probeWiring()
-		{
-			if (sdCard.probeMisoPulledHigh())
-			{
-				ESP_LOGI("SdCardTest", "MISO is held high -> the module has power and MISO is connected.");
-			}
-			else
-			{
-				ESP_LOGW("SdCardTest", "MISO reads low with our pull-down active.");
-				ESP_LOGW("SdCardTest", "That suggests the module has no power (VCC must be 5V, it has an AMS1117),");
-				ESP_LOGW("SdCardTest", "or that MISO is not connected to GPIO%d.", (int)sdCard.getMisoPin());
-			}
-		}
-
 		bool reportProperties()
 		{
 			ESP_LOGI("SdCardTest", "--- 2/8 card properties ---");
-			SdCard::Properties properties = sdCard.getProperties();
+			ISdCard::Properties properties = sdCard.getProperties();
 			ESP_LOGI("SdCardTest", "Name        : %.8s", properties.name);
 			ESP_LOGI("SdCardTest", "Type        : %s", properties.isHighCapacity ? "SDHC/SDXC" : "SDSC");
 			ESP_LOGI("SdCardTest", "Capacity    : %llu MB", properties.capacityBytes / (1024ULL * 1024ULL));
 			ESP_LOGI("SdCardTest", "Sector size : %u bytes", (unsigned)properties.sectorSizeBytes);
-			ESP_LOGI("SdCardTest", "Bus speed   : %d kHz (negotiated)", properties.busFreqKhz);
+			ESP_LOGI("SdCardTest", "Bus speed   : %d kHz (in use)", properties.busFreqKhz);
+			ESP_LOGI("SdCardTest", "Bus width   : %d bit", properties.busWidthBits);
 			return (properties.capacityBytes > 0);
 		}
 
@@ -141,14 +138,14 @@ namespace crt
 			ESP_LOGI("SdCardTest", "--- 3/8 write, read back and verify a small file ---");
 			size_t length = strlen(SMALL_FILE_CONTENTS);
 
-			if (!sdCard.writeFile(SMALL_FILE, (const uint8_t*)SMALL_FILE_CONTENTS, length))
+			if (!SdCardFiles::writeFile(SMALL_FILE, (const uint8_t*)SMALL_FILE_CONTENTS, length))
 			{
 				return false;
 			}
 			ESP_LOGI("SdCardTest", "Wrote %u bytes to %s", (unsigned)length, SMALL_FILE);
 
 			char readBuffer[128] = {};
-			size_t bytesRead = sdCard.readFile(SMALL_FILE, (uint8_t*)readBuffer, sizeof(readBuffer) - 1);
+			size_t bytesRead = SdCardFiles::readFile(SMALL_FILE, (uint8_t*)readBuffer, sizeof(readBuffer) - 1);
 			if (bytesRead != length)
 			{
 				ESP_LOGE("SdCardTest", "Read back %u bytes, expected %u", (unsigned)bytesRead, (unsigned)length);
@@ -168,7 +165,7 @@ namespace crt
 			ESP_LOGI("SdCardTest", "--- 4/8 throughput of a %u kB file ---", (unsigned)(THROUGHPUT_SIZE / 1024));
 
 			int64_t startUs = esp_timer_get_time();
-			bool written = sdCard.writeFile(LARGE_FILE, chunkBuffer, CHUNK_SIZE, THROUGHPUT_CHUNK_COUNT);
+			bool written = SdCardFiles::writeFile(LARGE_FILE, chunkBuffer, CHUNK_SIZE, THROUGHPUT_CHUNK_COUNT);
 			int64_t writeUs = esp_timer_get_time() - startUs;
 			if (!written)
 			{
@@ -177,7 +174,7 @@ namespace crt
 			logThroughput("Write", THROUGHPUT_SIZE, writeUs);
 
 			startUs = esp_timer_get_time();
-			size_t bytesRead = sdCard.readEntireFile(LARGE_FILE, chunkBuffer, CHUNK_SIZE);
+			size_t bytesRead = SdCardFiles::readEntireFile(LARGE_FILE, chunkBuffer, CHUNK_SIZE);
 			int64_t readUs = esp_timer_get_time() - startUs;
 			if (bytesRead != THROUGHPUT_SIZE)
 			{
@@ -186,7 +183,7 @@ namespace crt
 			}
 			logThroughput("Read ", THROUGHPUT_SIZE, readUs);
 
-			sdCard.removeFile(LARGE_FILE);   // don't leave a 256kB test file behind
+			SdCardFiles::removeFile(LARGE_FILE);   // don't leave a 256kB test file behind
 			return true;
 		}
 
@@ -194,14 +191,14 @@ namespace crt
 		bool testWriteBigFile()
 		{
 			ESP_LOGI("SdCardTest", "--- 5/8 write a %u MB file ---", (unsigned)(BIG_SIZE / (1024 * 1024)));
-			sdCard.removeFile(BIG_FILE);   // a leftover from an aborted run would turn this into an overwrite
+			SdCardFiles::removeFile(BIG_FILE);   // a leftover from an aborted run would turn this into an overwrite
 
 			int64_t startUs = esp_timer_get_time();
-			bool written = sdCard.writeFile(BIG_FILE, chunkBuffer, CHUNK_SIZE, BIG_CHUNK_COUNT);
+			bool written = SdCardFiles::writeFile(BIG_FILE, chunkBuffer, CHUNK_SIZE, BIG_CHUNK_COUNT);
 			int64_t writeUs = esp_timer_get_time() - startUs;
 			if (!written)
 			{
-				sdCard.removeFile(BIG_FILE);   // don't leave a partial file behind
+				SdCardFiles::removeFile(BIG_FILE);   // don't leave a partial file behind
 				return false;
 			}
 			logThroughput("Write", BIG_SIZE, writeUs);
@@ -219,7 +216,7 @@ namespace crt
 			}
 
 			int64_t startUs = esp_timer_get_time();
-			size_t bytesRead = sdCard.readEntireFile(BIG_FILE, chunkBuffer, CHUNK_SIZE);
+			size_t bytesRead = SdCardFiles::readEntireFile(BIG_FILE, chunkBuffer, CHUNK_SIZE);
 			int64_t readUs = esp_timer_get_time() - startUs;
 			if (bytesRead != BIG_SIZE)
 			{
@@ -242,9 +239,9 @@ namespace crt
 			}
 
 			int64_t startUs = esp_timer_get_time();
-			bool removed = sdCard.removeFile(BIG_FILE);
+			bool removed = SdCardFiles::removeFile(BIG_FILE);
 			int64_t removeUs = esp_timer_get_time() - startUs;
-			if (!removed || sdCard.fileExists(BIG_FILE))
+			if (!removed || SdCardFiles::fileExists(BIG_FILE))
 			{
 				ESP_LOGE("SdCardTest", "Could not delete %s", BIG_FILE);
 				return false;
@@ -259,14 +256,14 @@ namespace crt
 			ESP_LOGI("SdCardTest", "--- 8/8 contents of the root directory ---");
 
 			// On the heap: MAX_DIR_ENTRIES entries outgrow the 3584 byte main task stack.
-			SdCard::DirEntry* entries = (SdCard::DirEntry*)malloc(MAX_DIR_ENTRIES * sizeof(SdCard::DirEntry));
+			SdCardFiles::DirEntry* entries = (SdCardFiles::DirEntry*)malloc(MAX_DIR_ENTRIES * sizeof(SdCardFiles::DirEntry));
 			if (entries == nullptr)
 			{
 				ESP_LOGE("SdCardTest", "Could not allocate room for %u directory entries", (unsigned)MAX_DIR_ENTRIES);
 				return false;
 			}
 
-			size_t count = sdCard.readRootDirectory(entries, MAX_DIR_ENTRIES);
+			size_t count = SdCardFiles::readRootDirectory(entries, MAX_DIR_ENTRIES);
 			for (size_t i = 0; i < count; i++)
 			{
 				if (entries[i].isDirectory)

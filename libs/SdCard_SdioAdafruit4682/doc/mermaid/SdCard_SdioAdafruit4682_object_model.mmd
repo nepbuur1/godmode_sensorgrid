@@ -1,0 +1,24 @@
+graph LR
+    SdCardTest["&laquo;control&raquo;
+SdCardTest"]
+    SdCard["&laquo;boundary&raquo;
+SdCardSdioAdafruit4682
+(ISdCard)"]
+    SdCardFiles["&laquo;boundary&raquo;
+SdCardFiles"]
+    StatusLed["&laquo;boundary&raquo;
+StatusLed"]
+
+    SdCardTest -- "getDriverName()
+logWiringDiagnosis()
+mount()
+getProperties()
+unmount()" --> SdCard
+    SdCardTest -- "writeFile(path, contents)
+readFile(path)
+readEntireFile(path)
+removeFile(path)
+fileExists(path)
+readRootDirectory()" --> SdCardFiles
+    SdCardTest -- "flashGreen()
+flashRed()" --> StatusLed
