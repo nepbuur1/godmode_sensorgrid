@@ -305,6 +305,27 @@ the whole card written and read back, **passed**.
 - Before the full run the test was tried with a limit of 100 MB and one byte of a file changed on
   the card on purpose: it reported that one difference, at the right place.
 
+**Third card, 2026-12-13** (run by Claude at the request of the user; the same devkit and wiring, now
+the server of sensorgrid_v8): a card that calls itself `SDABC`, SDHC/SDXC, 29820 MB ("32 GB", with
+"100 MB/s" printed on it). Mounted at the first try with 4 data lines at 40 MHz; all eight steps passed.
+The card held the folders of the server (`current_state`, `kalibraties`, `patientmetingen`,
+`snapshots_andere`); the test wrote `hello.txt` next to them and touched nothing else.
+
+| | `SDABC` 32 GB | `CBADS` 16 GB (above) |
+|---|---|---|
+| write, 256 kB file | 3975 kB/s | 4492 kB/s |
+| write, 4 MB file | 3453 kB/s (1.19 s) | 4827 kB/s |
+| read, 256 kB file | 10538 kB/s | 10351 kB/s |
+| read, 4 MB file | 10976 kB/s (0.37 s) | 10856 kB/s |
+| delete, 4 MB file | 6 ms | 6 ms |
+
+- Reading is the same as with the 16 GB card; writing is about a quarter slower. One run of each, so how
+  much of that is the card and how much is chance is not known.
+- The 100 MB/s on the card is not reached and cannot be: at 40 MHz with 4 data lines the bus carries
+  20 MB/s at most. The short test stays below that as well, because it writes and reads in pieces of 4 kB
+  (see the fill test above: about 12 MB/s both ways with pieces of 64 kB). The fill test was not run on
+  this card.
+
 - **Writing is about three times as fast, reading about seven times** (first card, against the other module).
 - **How a file is read matters more than the board.** `fread` fetches the file through the buffer
   of the C library, and the size of that buffer decides the speed. Three runs on this board, same

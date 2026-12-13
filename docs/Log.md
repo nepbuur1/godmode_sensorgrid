@@ -2737,3 +2737,19 @@ still the same.
     script says. Seen here, not new, not changed.
   - `sync_headers.py diff` lists most files of `site/` as "alleen in site/ (nog geen header)", for v7 and v8
     alike: the web test folder was already out of step with the headers.
+
+### microSD test on the Adafruit board with a 32 GB card (2026-12-13)
+- Request of the user: a new card (32 GB, "100 MB/s" printed on it) is in the server (sensorgrid_v8, the
+  Adafruit board, COM12); run the short test to see whether it still works and how fast it reads and writes.
+- Run: `build_sdcard_test.bat sdio_adafruit4682 flash COM12`, the log read from the port by a script on the pc.
+- Result: **all tests passed**. Card `SDABC`, SDHC/SDXC, 29820 MB, mounted at the first try with 4 data
+  lines at 40 MHz. `DET` floats, as before.
+  - Write: 3975 kB/s (256 kB), 3453 kB/s (4 MB in 1.19 s). Read: 10538 kB/s (256 kB), 10976 kB/s (4 MB in
+    0.37 s). Delete 4 MB: 6 ms.
+  - Against the 16 GB card of 2026-12-02 (4827 and 10856 kB/s for 4 MB): reading the same, writing about a
+    quarter slower. One run of each.
+  - The root of the card: `current_state`, `kalibraties`, `patientmetingen`, `snapshots_andere` and the
+    `hello.txt` of the test. No `manuals` folder on this card.
+- Afterwards the server (server_v8) was flashed back to COM12; its login page answers on the hotspot.
+- Not done: the fill test on this card; any check of the server pages with this card.
+- The numbers are in `SdCard_SdioAdafruit4682.md`, Measured results.
