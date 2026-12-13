@@ -67,8 +67,8 @@ Keep the clock at `SDMMC_FREQ_DEFAULT` (20 MHz); see "What limits the speed to 2
 `sdkconfig`: a main task stack of 8192 bytes (`CONFIG_ESP_MAIN_TASK_STACK_SIZE`) when the card is
 mounted from `setup()`; long file names need `CONFIG_FATFS_LFN_HEAP`.
 
-server_v7 uses this driver when `SERVER_SDCARD_SPI_LVC125A` is defined in `crt_ServerNode.h` (the
-default), with the pins above. See `sensorgrid_v7.md`, section "SD card".
+server_v8 uses this driver when `SERVER_SDCARD_SPI_LVC125A` is defined in `crt_ServerNode.h` (the
+default), with the pins above. See `sensorgrid_v8.md`, section "SD card".
 
 ## The test app
 

@@ -1,5 +1,5 @@
 # Partitietabel voor de SERVER (ESP32-S3-DevKitC-1 N16R8, 16 MB flash).
-# Single factory app (geen OTA) van 6 MB: de webinhoud van server_v7 groeit (autokalibratie),
+# Single factory app (geen OTA) van 6 MB: de webinhoud van server_v8 groeit (autokalibratie),
 # en de vorige 1 MB-partitie was al voor 98% vol. De rest is spiffs voor later (fase 7a/7c).
 # Name,   Type, SubType, Offset,   Size,     Flags
 nvs,      data, nvs,     0x9000,   0x6000,

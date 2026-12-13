@@ -2693,3 +2693,47 @@ still the same.
 - Not verified: what the test does when writing really fails, when a file has disappeared, or when the card
   already holds other files (the card was empty); a failed run on a full card (the files then stay); the
   `.sh` variant of the build script (only its syntax was checked).
+
+### sensorgrid_v8: a copy of sensorgrid_v7 as the new working version (2026-12-13)
+- Request of the user: a new folder `sensorgrid_v8` that is a copy of `sensorgrid_v7` with the `_v7` names
+  upgraded (file names and inside the files), and the build scripts building v8 from now on. The same way
+  v7 was made from v6 (Phase 7).
+- What was done:
+  - `apps/sensorgrid_v7/` copied to `apps/sensorgrid_v8/` (196 files). 18 files and 5 folders renamed
+    (`server_v8`, `sensor_v8`, `client_v8`, `docs/sensorgrid_v8`, the `.ino`, `_ino.h`, `.md`, `.mmd` and
+    `.svg` files with the version in their name). `v7` replaced by `v8` in 27 text files: includes, log lines
+    (`=== SERVER NODE v8 ===`), comments, the documents and their links. Done byte for byte, so the line
+    endings are as they were. No other change in the code.
+  - `apps/sensorgrid_v7/` is not changed.
+  - `main/CMakeLists.txt`: the v8 include folders added, above v7, so that the v8 headers are the ones found
+    (the versions have headers with the same names). `main/main.cpp`: the selection block is now v8
+    (`SENSORGRID_APP_SERVER_V8` and so on); v7 is a commented-out list, as v6 is.
+  - `build_server.bat` / `.sh` and `build_sensor.bat` / `.sh`: `-D SENSORGRID_APP=server_v8` / `sensor_v8`.
+    `build_sdcard_test.bat` / `.sh` name no version and are unchanged.
+  - `README.md`, the comment in `partitions_server_16mb.csv`, and the present-tense references in the three
+    SD card documents (`libs/SdCard*/doc`) point to v8. Dated statements about what was measured in server_v7
+    are left as they are, as are the older entries in this Log.
+  - Outside this repository: `../TmpWindowsWebsiteTest/sync_headers.py` now reads and writes the headers in
+    `apps/sensorgrid_v8/server_v8/src` (and the first line of the README there names server_v8). Otherwise
+    `inject` would have gone on writing into v7.
+  - The object model picture of the whole system (`docs/sensorgrid_v8/img/sensorgrid_v8_object_model.svg`)
+    still carried the names of v5 (in v7 as well: the `.svg` was never made again from the `.mmd`). In the v8
+    copy the names in the file were replaced by text; the picture was not regenerated. The other three `.svg`
+    files carry no version.
+- Verified (builds only):
+  - `build_server.bat build`: `sensorgrid app: server_v8`, 0x15d1c0 bytes, the binary holds `SERVER NODE v8`.
+  - `build_sensor.bat build`: `sensorgrid app: sensor_v8`, the binary holds `SENSOR NODE v8`.
+  - client_v8 compiled once with the settings of the server (`-D SENSORGRID_APP=client_v8`); the server build
+    was put back afterwards.
+  - `ninja -t deps` on `main.cpp` in both build folders: only headers of `apps/sensorgrid_v8`, none of v7.
+  - `sync_headers.py diff` reports the same for v8 as it did for v7.
+- Not verified: nothing was flashed, no devkit was connected. The code is the same as v7 apart from the
+  version in names and log lines, so the devices need no new firmware for this step.
+- Not changed, to know about:
+  - The `.pdf` and `.html` exports in `apps/sensorgrid_v8/docs` are copies of the v7 exports;
+    `Kalibratie_druksensoren.pdf` still says sensorgrid_v7 until it is exported again.
+  - `build_sensor.bat` without a sensor id keeps the id of the build before (it stays in the CMake cache of
+    `build_sensor`; this build said `sensorgrid sensor id: 3`), not the value in `sensor_v8_ino.h` as the
+    script says. Seen here, not new, not changed.
+  - `sync_headers.py diff` lists most files of `site/` as "alleen in site/ (nog geen header)", for v7 and v8
+    alike: the web test folder was already out of step with the headers.

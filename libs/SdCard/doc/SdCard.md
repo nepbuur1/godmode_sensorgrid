@@ -34,7 +34,7 @@ Files of this library:
 | Bus capacity | 2.5 MB/s | 20 MB/s at 40 MHz, 10 MB/s at 20 MHz |
 | Measured | about 660 kB/s writing, 680 kB/s reading | not yet |
 | Card in the slot? | found out by talking to the card | `DET` pin, and by talking to the card |
-| Status | in use in server_v7 | built, not yet run on the board |
+| Status | in use in server_v8 | built, not yet run on the board |
 
 Four of the signal wires are the same pads of the card on both boards (CS = D3, MOSI = CMD,
 SCK = CLK, MISO = D0), and the pins are chosen so that those four wires can stay when the boards
@@ -69,7 +69,7 @@ public:
   initialisation; put back, it is still "mounted" but does not answer. An application that lets
   the card be taken out asks `isResponding()` before it uses the card, and calls `unmount()` and
   `mount()` when the answer is no. Unmounting is needed: FAT keeps sectors of the card as it was in
-  memory, and the card may have changed in a pc. `SdStore::ensureMounted()` of server_v7 shows the
+  memory, and the card may have changed in a pc. `SdStore::ensureMounted()` of server_v8 shows the
   pattern.
 - What is specific to a board (the pins, the number of data lines, `DET`) is in the constructor
   and in extra methods of that driver, not in the interface.
@@ -90,7 +90,7 @@ MyStorage storage(sdCard);   // MyStorage(crt::ISdCard& card): knows the interfa
 
 `main/CMakeLists.txt` lists the `src` folders of the three libraries as include directories.
 
-**server_v7** does exactly this: `SdStore` takes an `ISdCard&`, and `crt_ServerNode.h` has the
+**server_v8** does exactly this: `SdStore` takes an `ISdCard&`, and `crt_ServerNode.h` has the
 choice at the top:
 
 ```cpp

@@ -1,0 +1,21 @@
+graph LR
+    sensor_v8["sensor_v8
+(x3)"]
+    server_v8["server_v8"]
+    client_v8["client_v8"]
+
+    server_v8 -- "ESP-NOW broadcast
+DiscoverPacket" --> sensor_v8
+    sensor_v8 -- "ESP-NOW unicast
+RegisterPacket" --> server_v8
+    server_v8 -- "ESP-NOW unicast
+PollPacket" --> sensor_v8
+    sensor_v8 -- "ESP-NOW unicast
+DataPacket(s) 128×uint16_t, 2 pkts" --> server_v8
+    client_v8 -- "WiFi STA
+connectToAp(ssid, pass)" --> server_v8
+    client_v8 -- "HTTP GET
+/, /grid, /api/sensors,
+/api/allmeasurements" --> server_v8
+    server_v8 -- "HTTP response
+(html, json)" --> client_v8

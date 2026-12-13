@@ -1,6 +1,6 @@
 @echo off
 setlocal
-rem build_server.bat - bouwt en flasht server_v7 voor de ESP32-S3 met 16 MB flash
+rem build_server.bat - bouwt en flasht server_v8 voor de ESP32-S3 met 16 MB flash
 rem (eigen build-map build_server, eigen sdkconfig.server en partitions_server_16mb.csv).
 rem
 rem gebruik:  build_server.bat [actie] [poort]
@@ -11,7 +11,7 @@ rem voorbeelden:  build_server.bat
 rem               build_server.bat flash-monitor COM5
 rem
 rem De ESP-IDF-omgeving (esp54) wordt hier zelf geladen; de app wordt gekozen via
-rem -D SENSORGRID_APP=server_v7 (zie main/CMakeLists.txt en main/main.cpp).
+rem -D SENSORGRID_APP=server_v8 (zie main/CMakeLists.txt en main/main.cpp).
 
 set ACTION=%~1
 if "%ACTION%"=="" set ACTION=build
@@ -36,7 +36,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-set COMMON=-B "%BUILD_DIR%" -D SDKCONFIG="%SDKCONFIG%" -D SDKCONFIG_DEFAULTS="%DEFAULTS%" -D SENSORGRID_APP=server_v7
+set COMMON=-B "%BUILD_DIR%" -D SDKCONFIG="%SDKCONFIG%" -D SDKCONFIG_DEFAULTS="%DEFAULTS%" -D SENSORGRID_APP=server_v8
 
 if not exist "%HERE%sdkconfig.server" (
   echo [build_server] eerste keer: set-target esp32s3 met %DEFAULTS%

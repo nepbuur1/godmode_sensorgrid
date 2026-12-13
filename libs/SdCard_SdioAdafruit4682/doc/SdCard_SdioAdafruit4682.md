@@ -123,7 +123,7 @@ What the driver does on top of the interface:
   given the pin, because it expects the opposite polarity (low = present).
 - **Card taken out and put back.** `isResponding()` asks the card for its status. A card that was
   out has lost its address with its power and does not answer; the application then calls
-  `unmount()` and `mount()` (server_v7 does that by itself, see `sensorgrid_v7.md`).
+  `unmount()` and `mount()` (server_v8 does that by itself, see `sensorgrid_v8.md`).
 - The internal pull-ups of the ESP32-S3 are switched on as well, next to those of the board.
 
 `sdkconfig`: as for the other board, a main task stack of 8192 bytes when the card is mounted from
@@ -174,9 +174,9 @@ it leaves on the card: [SdCard.md, The fill test](../../SdCard/doc/SdCard.md#the
 pins, the file size and the limit (`FILL_LIMIT_BYTES`, 0 = the whole card) are at the top of
 `fill_SdCardSdioAdafruit4682_ino.h`. Results: see Measured results.
 
-## Using it in server_v7
+## Using it in server_v8
 
-In `apps/sensorgrid_v7/server_v7/src/crt_ServerNode.h`, put the comment marks the other way round:
+In `apps/sensorgrid_v8/server_v8/src/crt_ServerNode.h`, put the comment marks the other way round:
 
 ```cpp
 //#define SERVER_SDCARD_SPI_LVC125A

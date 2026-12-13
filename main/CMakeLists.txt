@@ -129,7 +129,13 @@ set(COMPONENT_ADD_INCLUDEDIRS
 "../libs/SdCard_SdioAdafruit4682/tests/hello_SdCardSdioAdafruit4682"
 "../libs/SdCard_SdioAdafruit4682/tests/fill_SdCardSdioAdafruit4682"
 
-# Sensor Grid apps (sensorgrid_v7) - listed first: latest crt_SensorGridPacket.h
+# Sensor Grid apps (sensorgrid_v8) - listed first: latest crt_SensorGridPacket.h
+"../apps/sensorgrid_v8/sensorgrid_common"
+"../apps/sensorgrid_v8/server_v8/src"
+"../apps/sensorgrid_v8/sensor_v8/src"
+"../apps/sensorgrid_v8/client_v8/src"
+
+# Sensor Grid apps (sensorgrid_v7)
 "../apps/sensorgrid_v7/sensorgrid_common"
 "../apps/sensorgrid_v7/server_v7/src"
 "../apps/sensorgrid_v7/sensor_v7/src"
@@ -191,10 +197,12 @@ set_source_files_properties("../libs/TFT_eSPI/TFT_eSPI.cpp" PROPERTIES COMPILE_O
 
 # App-selectie en sensor-id via CMake-cachevariabelen, gezet door build_server.bat /
 # build_sensor.bat (en de .sh-varianten):
-#   idf.py -D SENSORGRID_APP=server_v7|sensor_v7|client_v7|hello_sdcard_spi_lvc125a|hello_sdcard_sdio_adafruit4682
+#   idf.py -D SENSORGRID_APP=server_v8|sensor_v8|client_v8|hello_sdcard_spi_lvc125a|hello_sdcard_sdio_adafruit4682
 #                            |fill_sdcard_sdio_adafruit4682  ->  #define SENSORGRID_APP_<NAAM> 1
 #   idf.py -D SENSORGRID_SENSOR_ID=<n>                       ->  #define SENSORGRID_SENSOR_ID <n>
-# Zonder deze variabelen geldt de handmatige selectie in main.cpp (en SENSOR_ID in sensor_v7_ino.h).
+#   idf.py -D SENSORGRID_MAT_ROWS=<r> -D SENSORGRID_MAT_COLS=<c>
+#                                                            ->  #define SENSORGRID_MAT_ROWS/COLS (sensor_v8)
+# Zonder deze variabelen geldt de handmatige selectie in main.cpp (en SENSOR_ID in sensor_v8_ino.h).
 if(DEFINED SENSORGRID_APP AND NOT "${SENSORGRID_APP}" STREQUAL "")
     string(TOUPPER "${SENSORGRID_APP}" SENSORGRID_APP_UPPER)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE "SENSORGRID_APP_${SENSORGRID_APP_UPPER}=1")
@@ -203,4 +211,15 @@ endif()
 if(DEFINED SENSORGRID_SENSOR_ID AND NOT "${SENSORGRID_SENSOR_ID}" STREQUAL "")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE "SENSORGRID_SENSOR_ID=${SENSORGRID_SENSOR_ID}")
     message(STATUS "sensorgrid sensor id: ${SENSORGRID_SENSOR_ID}")
+endif()
+# Een lege waarde (-D SENSORGRID_MAT_ROWS=) betekent niet opgegeven; zo ruimen de buildscripts een
+# waarde van een vorige build uit de CMake-cache op.
+if(DEFINED SENSORGRID_MAT_ROWS AND NOT "${SENSORGRID_MAT_ROWS}" STREQUAL "")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE "SENSORGRID_MAT_ROWS=${SENSORGRID_MAT_ROWS}")
+endif()
+if(DEFINED SENSORGRID_MAT_COLS AND NOT "${SENSORGRID_MAT_COLS}" STREQUAL "")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE "SENSORGRID_MAT_COLS=${SENSORGRID_MAT_COLS}")
+endif()
+if(DEFINED SENSORGRID_MAT_ROWS AND NOT "${SENSORGRID_MAT_ROWS}" STREQUAL "" OR DEFINED SENSORGRID_MAT_COLS AND NOT "${SENSORGRID_MAT_COLS}" STREQUAL "")
+    message(STATUS "sensorgrid mat: ${SENSORGRID_MAT_ROWS} rows (ADC) x ${SENSORGRID_MAT_COLS} cols (mux)")
 endif()

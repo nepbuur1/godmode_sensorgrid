@@ -110,16 +110,16 @@ namespace crt
 //#include <hello_SdCardSpiLvc125a.ino>
 //#include <hello_SdCardSdioAdafruit4682.ino>
 
-// **** Sensor Grid apps (sensorgrid_v7) ****
-// Selectie via build_server.bat / build_sensor.bat (idf.py -D SENSORGRID_APP=server_v7|sensor_v7|
-// client_v7|hello_sdcard_spi_lvc125a|hello_sdcard_sdio_adafruit4682, zie main/CMakeLists.txt). Zonder die
+// **** Sensor Grid apps (sensorgrid_v8) ****
+// Selectie via build_server.bat / build_sensor.bat (idf.py -D SENSORGRID_APP=server_v8|sensor_v8|
+// client_v8|hello_sdcard_spi_lvc125a|hello_sdcard_sdio_adafruit4682, zie main/CMakeLists.txt). Zonder die
 // variabele geldt de handmatige keuze hieronder.
-#if defined(SENSORGRID_APP_SERVER_V7)
-#include <server_v7.ino>
-#elif defined(SENSORGRID_APP_SENSOR_V7)
-#include <sensor_v7.ino>
-#elif defined(SENSORGRID_APP_CLIENT_V7)
-#include <client_v7.ino>
+#if defined(SENSORGRID_APP_SERVER_V8)
+#include <server_v8.ino>
+#elif defined(SENSORGRID_APP_SENSOR_V8)
+#include <sensor_v8.ino>
+#elif defined(SENSORGRID_APP_CLIENT_V8)
+#include <client_v8.ino>
 #elif defined(SENSORGRID_APP_HELLO_SDCARD_SPI_LVC125A)
 #include <hello_SdCardSpiLvc125a.ino>
 #elif defined(SENSORGRID_APP_HELLO_SDCARD_SDIO_ADAFRUIT4682)
@@ -127,10 +127,15 @@ namespace crt
 #elif defined(SENSORGRID_APP_FILL_SDCARD_SDIO_ADAFRUIT4682)
 #include <fill_SdCardSdioAdafruit4682.ino>
 #else
-#include <server_v7.ino>
+#include <server_v8.ino>
+//#include <sensor_v8.ino>
+//#include <client_v8.ino>
+#endif
+
+// **** Sensor Grid apps (sensorgrid_v7) ****
+//#include <server_v7.ino>
 //#include <sensor_v7.ino>
 //#include <client_v7.ino>
-#endif
 
 // **** Sensor Grid apps (sensorgrid_v6) ****
 //#include <server_v6.ino>

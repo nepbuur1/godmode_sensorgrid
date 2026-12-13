@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build_server.sh - bouwt en flasht server_v7 voor de ESP32-S3 met 16 MB flash (bash/WSL-variant
+# build_server.sh - bouwt en flasht server_v8 voor de ESP32-S3 met 16 MB flash (bash/WSL-variant
 # van build_server.bat; eigen build-map build_server, sdkconfig.server, partitions_server_16mb.csv).
 #
 # gebruik:  ./build_server.sh [actie] [poort]
@@ -25,7 +25,7 @@ fi
 cd "$HERE"
 COMMON=(-B "$HERE/build_server" -D "SDKCONFIG=$HERE/sdkconfig.server"
         -D "SDKCONFIG_DEFAULTS=$HERE/sdkconfig.defaults;$HERE/sdkconfig.server.defaults"
-        -D SENSORGRID_APP=server_v7)
+        -D SENSORGRID_APP=server_v8)
 
 if [ ! -f "$HERE/sdkconfig.server" ]; then
   echo "[build_server] eerste keer: set-target esp32s3 met sdkconfig.defaults + sdkconfig.server.defaults"
