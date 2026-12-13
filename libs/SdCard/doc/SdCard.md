@@ -18,7 +18,8 @@ Files of this library:
 | `src/crt_ISdCard.h` | `ISdCard`: the interface, with `MOUNT_POINT` and `Properties` |
 | `src/crt_SdCardFat.h` | `SdCardFat`: what every driver does the same way (how FAT is mounted, reading the properties from the card handle) |
 | `src/crt_SdCardFiles.h` | `SdCardFiles`: write, read, delete and list files on the mounted card |
-| `tests/crt_SdCardTest.h` | `SdCardTest`: the test sequence, used by the test app of every board |
+| `tests/crt_SdCardTest.h` | `SdCardTest`: the short test sequence, used by the test app of every board |
+| `tests/crt_SdCardFillTest.h` | `SdCardFillTest`: fills the card with files, reads them all back and compares them (see [The fill test](#the-fill-test)) |
 
 ## The two boards
 
@@ -143,6 +144,49 @@ reset the chip. Seen on 2026-11-30.
 
 Once the test app (or the server) is on the devkit this is not needed again: those leave the USB
 port to the chip, and flashing resets it by itself.
+
+## The fill test
+
+A second, separate test: is everything that is written to the card still the same when it is read
+back, over the whole card? It writes the card full once and reads it back once, so it takes long
+(a 16 GB card on the Adafruit board: 42 minutes, measured on 2026-12-02).
+
+```
+build_sdcard_test.bat sdio_adafruit4682 flash-monitor COM12 fill
+```
+
+The fourth argument chooses the test: `hello` (the short test above, the default) or `fill`. The
+fill test has its own build folder (`build_sdcard_<board>_fill`). For now there is a test app for
+the Adafruit board only; the test itself (`SdCardFillTest`) works on any `ISdCard`.
+
+What it does:
+
+1. **Phase 1, writing (LED blue).** Files of 40 MB in the folder `filltest` on the card, named
+   `fill_<run>_<number>.bin`, until the card is full; the last file takes what is left. After
+   every file one line in the log: that it succeeded, its speed, how much is written in total,
+   how long the test is busy and about how long writing still takes.
+2. **Phase 2, reading back (LED yellow).** Every file is read and compared with what was written.
+   A line per file: `Read back OK`, or `DIFFERENT` with the number of differing words of 8 bytes
+   and the place of the first one, or `UNREADABLE`.
+3. **The end.** When everything was the same the files are deleted again; otherwise they stay,
+   to look at them on a pc. The outcome is written to `filltest_result.txt` in the root of the
+   card and repeated in the log every 30 seconds; the LED flashes green (passed) or red (failed).
+
+Things to know:
+
+- **Each file has its own contents**: pseudo-random numbers that follow from the number of the run
+  and the number of the file, so phase 2 makes them again instead of keeping them. The run number
+  is new at every start and is in the file names, so data that an earlier run left on the card
+  cannot pass for data of this run.
+- **What it touches on the card**: its own folder `filltest` and `filltest_result.txt`. Files of
+  an earlier run in that folder are deleted at the start. Nothing else is read, changed or
+  deleted, but the card is full while the test runs, and stays full when the test fails.
+- 2 MB is left free, for the folder itself and for the result file.
+- A reset or a power cut during the test starts it again from the beginning.
+- `FILL_LIMIT_BYTES` in the test app (0 = the whole card) writes no more than that many bytes:
+  `100ULL * 1024 * 1024` gives three files and takes about twenty seconds. For a quick check of
+  the test itself.
+- The files are written and read with `open` / `write` / `read` in pieces of 64 kB.
 
 ## Adding another board
 

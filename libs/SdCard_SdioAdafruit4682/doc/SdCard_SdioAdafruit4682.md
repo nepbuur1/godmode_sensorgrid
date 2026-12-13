@@ -162,6 +162,18 @@ What to look for in the log:
 | `Bus speed : 40000 kHz (in use)`, `Bus width : 4 bit` | what is really used |
 | `Write: ... kB/s`, `Read : ... kB/s` | the result; see Measured results for what the two boards gave |
 
+### The fill test
+
+```
+build_sdcard_test.bat sdio_adafruit4682 flash-monitor COM12 fill
+```
+
+A second test app, `tests/fill_SdCardSdioAdafruit4682`: it fills the card with files of 40 MB,
+each with its own name and contents, reads them all back and compares them. How it works and what
+it leaves on the card: [SdCard.md, The fill test](../../SdCard/doc/SdCard.md#the-fill-test). The
+pins, the file size and the limit (`FILL_LIMIT_BYTES`, 0 = the whole card) are at the top of
+`fill_SdCardSdioAdafruit4682_ino.h`. Results: see Measured results.
+
 ## Using it in server_v7
 
 In `apps/sensorgrid_v7/server_v7/src/crt_ServerNode.h`, put the comment marks the other way round:
@@ -260,7 +272,40 @@ itself `SD16G`, SDHC, 7684 MB. Mounted at the first try with **4 data lines at 4
 `read`; see [SdCard_SpiLvc125a.md](../../SdCard_SpiLvc125a/doc/SdCard_SpiLvc125a.md). What that
 module reads with `read` has not been measured.)
 
-- **Writing is about three times as fast, reading about seven times.**
+Second card, 2026-12-02 (run by Claude at the request of the user, same devkit and wiring): a card that
+calls itself `CBADS`, SDHC, 15115 MB ("16 GB"). Mounted at the first try with 4 data lines at 40 MHz.
+By then the test app was built with `-O2` and the CPU at 240 MHz (it shares `sdkconfig.server`), so
+these numbers differ from the table above in the card **and** in the build; which of the two gives
+the difference has not been separated.
+
+| | `CBADS` 16 GB, `-O2`, 240 MHz | `SD16G` 8 GB, `-Og`, 160 MHz (above) |
+|---|---|---|
+| write, 256 kB file | 4492 kB/s | 1830 kB/s |
+| write, 4 MB file | 4827 kB/s (0.85 s) | 1962 kB/s |
+| read, 256 kB file | 10351 kB/s | 5739 kB/s |
+| read, 4 MB file | 10856 kB/s (0.38 s) | 4771 kB/s |
+| delete, 4 MB file | 6 ms | 14 ms |
+
+**The fill test, 2026-12-02** (run by Claude, the same devkit, wiring and `CBADS` card, `-O2`, 240 MHz):
+the whole card written and read back, **passed**.
+
+| | |
+|---|---|
+| files | 378: 377 of 40 MB and one of 25 MB, 15105 MB together (the filesystem has 15107 MB) |
+| phase 1, writing | 21 min 36 s; 11.9 MB/s on average, per file between 11.7 and 12.0 MB/s |
+| phase 2, reading back | 20 min 18 s; 12.7 MB/s on average, per file between 11.9 and 12.9 MB/s |
+| compared | 378 files the same, 0 different, 0 unreadable |
+| deleting the 378 files | 11 s |
+| the whole test | 42 minutes |
+
+- The speed stayed the same from the first file to the last: no slow part of the card.
+- The speeds are higher than those of the short test above (4.8 and 10.9 MB/s) because this test
+  writes with `write` and reads in pieces of 64 kB; the short test writes with `fwrite` and uses
+  pieces of 4 kB.
+- Before the full run the test was tried with a limit of 100 MB and one byte of a file changed on
+  the card on purpose: it reported that one difference, at the right place.
+
+- **Writing is about three times as fast, reading about seven times** (first card, against the other module).
 - **How a file is read matters more than the board.** `fread` fetches the file through the buffer
   of the C library, and the size of that buffer decides the speed. Three runs on this board, same
   card, 4 kB asked per call:
@@ -304,7 +349,6 @@ module reads with `read` has not been measured.)
   it back; 1 bit; the fall-back to 20 MHz (it was not needed: this card took 40 MHz).
 - Power off and on of the server with the card left in the slot. (After a reset it mounts without
   taking the card out: tried by the user, 2026-11-30.)
-- The other card used so far (`CBADS`) on this board.
 - What the wiring diagnosis shows for a board without 3V. "Held low" for that is reasoning.
 - Without `DET` (as in these runs): what `mount()` and `isResponding()` do, and how long they take,
   when the slot is empty or the card is taken out. Reasoned in the code, not tried.

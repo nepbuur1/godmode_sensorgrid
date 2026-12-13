@@ -2623,3 +2623,73 @@ pins of the ESP32-S3 devkit).
     own id (`build_sensor.bat flash <port> <id>`); a port COM17 appeared on the pc during this work, but
     I do not know which node that is and left it alone. To check after flashing: the start-up log says
     240 MHz, the grid values and the loadcell values look as before, and no sensor drops out.
+
+### microSD test on the Adafruit board with a 16 GB card (2026-12-02)
+The user: the server is on COM12 now, with a 16 GB card in it; run the SD card test (Adafruit) once more.
+- Before that he asked where the define of a "10 MB limit" on saving is. There is none: not in
+  `crt_SdStore.h` (the upload is streamed to the card without a size check), not in the page (`gridsd.js`,
+  the recording loop), and not in the card libraries (`max_files = 5` is open files, the 4 MB of the test
+  is a test size). FAT32 allows 4 GB per file. Saving a file well over 10 MB has not been tried.
+- Run: `build_sdcard_test.bat sdio_adafruit4682 flash COM12`, the log read with a script. **All tests
+  passed.** Card `CBADS`, SDHC, 15115 MB; 4 data lines at 40 MHz at the first try; `DET` floats as before.
+  - Write 4492 kB/s (256 kB) and 4827 kB/s (4 MB in 0.85 s); read 10351 kB/s (256 kB) and 10856 kB/s
+    (4 MB in 0.38 s); delete 6 ms.
+  - More than twice the numbers of the 8 GB card (`SD16G`: 1962 and 4771 kB/s). But the test app is now
+    built with `-O2` at 240 MHz, because it shares `sdkconfig.server`: card and build both changed, and
+    which gives how much is not separated.
+  - The root of the card held only `System Volume Information`; the test left `hello.txt` there. So this
+    card has no `manuals` folder and no measurements on it.
+- Afterwards the server was flashed back to COM12 (`build_server.bat flash COM12`, board choice SDIO) and
+  is back on the hotspot (login page 200, heap 193 kB). Not checked with a login.
+- Seen during both builds: git reports "detected dubious ownership" for `C:/Users/mariu/esp54/esp-idf`
+  (the folder belongs to the Administrators group). The builds succeed; only the ESP-IDF version text is
+  affected. Not changed: the cure is a global git setting of the user.
+
+### microSD fill test: write the card full, read everything back and compare (2026-12-02)
+The user: a second, separate test for the SD card (Adafruit board): write files with unique names and contents
+of 40 MB each; after every successful write a log line that it succeeded and how much is written in total; when
+the card is full (he reckons about an hour and a half) a new phase: read every file back and check that it is
+still the same.
+- Built:
+  - `libs/SdCard/tests/crt_SdCardFillTest.h`: `SdCardFillTest`, on any `ISdCard`. One file per `update()`.
+  - `libs/SdCard_SdioAdafruit4682/tests/fill_SdCardSdioAdafruit4682` (the test app), `main/main.cpp` and
+    `main/CMakeLists.txt` (`SENSORGRID_APP=fill_sdcard_sdio_adafruit4682`).
+  - `build_sdcard_test.bat` / `.sh`: a fourth argument `[test]`, `hello` (default) or `fill`; the fill test has
+    its own build folder `build_sdcard_<board>_fill`.
+  - Described in `libs/SdCard/doc/SdCard.md` ("The fill test") and in the document of the board.
+- Choices of mine:
+  - **Contents**: pseudo-random 64 bit numbers (xorshift64), the start value from a run number and the file
+    number. Phase 2 makes them again, so nothing has to be kept. The run number is random at every start and is
+    in the file names (`fill_<run>_<number>.bin`): data left by an earlier run cannot pass for data of this run.
+  - **Its own folder `filltest`**; files of an earlier run in it are deleted at the start. Nothing else on the
+    card is touched. 2 MB is left free (the folder grows, and the result file).
+  - **The last file takes what is left**, so that the whole card is written, not only a multiple of 40 MB.
+  - **After a run without differences the files are deleted again**; after a failed run they stay (to look at
+    them on a pc). The user did not say what should happen with the files; a card left full seemed worse.
+  - **The outcome also goes to `filltest_result.txt`** on the card and is repeated in the log every 30 s: the
+    test takes long, and nobody may be watching the monitor when it ends.
+  - A differing file does not stop the test: the differing words of 8 bytes are counted and the place of the
+    first one is logged.
+  - `FILL_LIMIT_BYTES` (0 = the whole card): to try the test itself in twenty seconds.
+  - A test app for the Adafruit board only (asked for that board); on the 74LVC125A module a 16 GB card would
+    take hours.
+- Verified on the device (COM12, the Adafruit board, card `CBADS` 15115 MB), with the limit at 100 MB:
+  - With one byte of file 2 changed on the card on purpose (temporary code, removed again): phase 2 reported
+    file 2 `DIFFERENT: 1 of 5242880 words differ, the first at byte 12345672` (the changed byte was 12345678),
+    the other two files `Read back OK`, the files stayed, verdict FAILED.
+  - Without that change: the three files of the run before were deleted at the start, 3 files written (40, 40
+    and 20 MB), all read back the same, files deleted, verdict PASSED.
+  - Speeds in these runs: about 12.0 MB/s writing and 13.0 MB/s reading (pieces of 64 kB, `-O2`, 240 MHz).
+    More than the short test shows (4.8 and 10.9 MB/s), which writes with `fwrite` and reads in pieces of 4 kB.
+- **The run over the whole card: passed** (10:42 to 11:24, 42 minutes; the log was read from the port by a
+  script on the pc).
+  - 378 files (377 of 40 MB, the last of 25 MB), 15105 MB of the 15107 MB of the filesystem.
+  - Phase 1: 21 min 36 s, 11.9 MB/s on average (per file 11.7 to 12.0). Phase 2: 20 min 18 s, 12.7 MB/s on
+    average (per file 11.9 to 12.9). 378 files the same, 0 different, 0 unreadable. No error lines, no
+    watchdog messages, the port never dropped out.
+  - The 378 files were deleted again (11 s); `filltest_result.txt` is in the root of the card.
+  - Half the time the user reckoned with (an hour and a half), because of the pieces of 64 kB.
+- Afterwards the server was flashed back to COM12.
+- Not verified: what the test does when writing really fails, when a file has disappeared, or when the card
+  already holds other files (the card was empty); a failed run on a full card (the files then stay); the
+  `.sh` variant of the build script (only its syntax was checked).

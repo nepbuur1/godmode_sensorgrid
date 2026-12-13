@@ -127,6 +127,7 @@ set(COMPONENT_ADD_INCLUDEDIRS
 "../libs/SdCard_SpiLvc125a/tests/hello_SdCardSpiLvc125a"
 "../libs/SdCard_SdioAdafruit4682/src"
 "../libs/SdCard_SdioAdafruit4682/tests/hello_SdCardSdioAdafruit4682"
+"../libs/SdCard_SdioAdafruit4682/tests/fill_SdCardSdioAdafruit4682"
 
 # Sensor Grid apps (sensorgrid_v7) - listed first: latest crt_SensorGridPacket.h
 "../apps/sensorgrid_v7/sensorgrid_common"
@@ -191,7 +192,7 @@ set_source_files_properties("../libs/TFT_eSPI/TFT_eSPI.cpp" PROPERTIES COMPILE_O
 # App-selectie en sensor-id via CMake-cachevariabelen, gezet door build_server.bat /
 # build_sensor.bat (en de .sh-varianten):
 #   idf.py -D SENSORGRID_APP=server_v7|sensor_v7|client_v7|hello_sdcard_spi_lvc125a|hello_sdcard_sdio_adafruit4682
-#                                                            ->  #define SENSORGRID_APP_<NAAM> 1
+#                            |fill_sdcard_sdio_adafruit4682  ->  #define SENSORGRID_APP_<NAAM> 1
 #   idf.py -D SENSORGRID_SENSOR_ID=<n>                       ->  #define SENSORGRID_SENSOR_ID <n>
 # Zonder deze variabelen geldt de handmatige selectie in main.cpp (en SENSOR_ID in sensor_v7_ino.h).
 if(DEFINED SENSORGRID_APP AND NOT "${SENSORGRID_APP}" STREQUAL "")

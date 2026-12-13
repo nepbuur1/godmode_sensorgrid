@@ -124,6 +124,8 @@ namespace crt
 #include <hello_SdCardSpiLvc125a.ino>
 #elif defined(SENSORGRID_APP_HELLO_SDCARD_SDIO_ADAFRUIT4682)
 #include <hello_SdCardSdioAdafruit4682.ino>
+#elif defined(SENSORGRID_APP_FILL_SDCARD_SDIO_ADAFRUIT4682)
+#include <fill_SdCardSdioAdafruit4682.ino>
 #else
 #include <server_v7.ino>
 //#include <sensor_v7.ino>
