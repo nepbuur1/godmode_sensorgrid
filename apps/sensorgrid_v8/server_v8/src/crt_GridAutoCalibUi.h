@@ -57,6 +57,19 @@ namespace crt
       if (mods.length > 0 && mods.every(function(m) { return !m.hasLoadcell; })) {
         return 'In deze recording heeft geen enkele sensor een loadcell. Zonder loadcell-meting kan er niet gekalibreerd worden.';
       }
+      // wel trappen van 11 treden, maar te hoog of te laag (H7)
+      const heights = [];
+      for (const m of mods) {
+        for (const r of m.sensors) {
+          if ((r.violations || []).some(function(v) { return acCategory(v) === 'H7'; })) heights.push(Math.round(r.treadForceMedians[AC_PEAK]));
+        }
+      }
+      if (heights.length > 0) {
+        const lo = Math.min.apply(null, heights), hi = Math.max.apply(null, heights);
+        return 'De kalibratie-trappen in deze recording zijn ' + (lo === hi ? lo : lo + ' tot ' + hi) + ' g hoog. Dat moet ' +
+               AC_STAIR_MIN_HEIGHT + ' tot ' + AC_STAIR_MAX_HEIGHT + ' g zijn. Controleer de kalibratie van de loadcell ' +
+               '(Tare, bekend gewicht, Calibrate) en de instelling van de printer, en neem opnieuw op.';
+      }
       return 'In deze recording is geen kalibratie-trap (11 treden) gevonden: het is geen kalibratie-opname.';
     }
     function acUpdateRecalibButton() {

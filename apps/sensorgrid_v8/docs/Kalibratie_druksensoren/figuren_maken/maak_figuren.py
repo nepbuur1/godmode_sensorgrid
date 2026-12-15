@@ -19,6 +19,12 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import autocalib_port as ac
 
+# De voorbeeldopnames (juni 2026) hebben trappen van ongeveer 2,7 kg en zijn beoordeeld met de
+# regels van toen: 200 g tussen twee treden en geen eis aan de hoogte. Sinds 15 december 2026
+# gebruikt de website 120 g en keurt ze trappen buiten 1200 tot 1800 g af (H7).
+ac.PWL_STEP_THRESHOLD = 200
+ac.STAIR_MIN_HEIGHT, ac.STAIR_MAX_HEIGHT = 0, 1e9
+
 DATA_ROOT = sys.argv[1] if len(sys.argv) > 1 else r"D:\HuDev\Scoliose\Scoliose_Kalibraties\Metingen"
 IMG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "img")
 

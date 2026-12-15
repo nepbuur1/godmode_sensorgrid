@@ -21,7 +21,9 @@ SENSOR_EDGE_FRACTION = 0.02
 SENSOR_EDGE_MAX = 60
 FIT_HAMMING_N = 50
 FIT_FLAT_FRACTION = 0.40
-PWL_STEP_THRESHOLD = 200
+PWL_STEP_THRESHOLD = 120
+STAIR_MIN_HEIGHT = 1200
+STAIR_MAX_HEIGHT = 1800
 EXPECTED_TREADS = 11
 PEAK = 5
 KNOTS_PER_SENSOR = 6
@@ -253,6 +255,12 @@ def check_shape(F):
     return None
 
 
+def check_height(F):
+    if F[PEAK] < STAIR_MIN_HEIGHT or F[PEAK] > STAIR_MAX_HEIGHT:
+        return "H7: trap is %.0f g hoog (toegestaan %d tot %d g)" % (F[PEAK], STAIR_MIN_HEIGHT, STAIR_MAX_HEIGHT)
+    return None
+
+
 def check_symmetry(F, dF):
     lim = TOL * dF
     for j in range(PEAK):
@@ -351,7 +359,7 @@ def calibrate_sensor(tracks, idx, lc_scale, lc_tare):
     dF, dS = mean_step(F), mean_step(S)
     fs, ss = tread_spreads(groups, force_t, sensor)
     res.update(dF=dF, dS=dS, force_spread=fs, sensor_spread=ss)
-    violations = [v for v in (check_shape(F), check_rest(fs, ss, dF, dS), check_symmetry(F, dF)) if v]
+    violations = [v for v in (check_shape(F), check_height(F), check_rest(fs, ss, dF, dS), check_symmetry(F, dF)) if v]
     knots = updown_knots(sensor_t, force_t)
     fin = finalize_knots(knots)
     knots_abs = []

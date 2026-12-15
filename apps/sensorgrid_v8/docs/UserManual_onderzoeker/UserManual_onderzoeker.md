@@ -738,7 +738,9 @@ Alles wat u opslaat, gaat naar de SD-kaart in het meetsysteem. Als Onderzoeker k
 
 ### Wat de opname moet bevatten
 
-Herkalibreer druksensoren zoekt per druksensor een **trap van elf treden** in de kracht van de loadcell: onbelast, vijf treden omhoog, vier treden omlaag en weer onbelast. De treden moeten minstens 200 g van elkaar liggen en elk lang genoeg duren om vlak te zijn. Uit de vijf krachtniveaus en het nulpunt volgen zes punten ("knopen") die samen de kalibratie van die druksensor vormen: bij welke ruwe waarde hoort welk aantal gram.
+Herkalibreer druksensoren zoekt per druksensor een **trap van elf treden** in de kracht van de loadcell: onbelast, vijf treden omhoog, vier treden omlaag en weer onbelast. De trap is **ongeveer 1500 g hoog**, met treden van ongeveer 300 g. Een trap lager dan 1200 g of hoger dan 1800 g wordt afgekeurd. De treden moeten minstens 120 g van elkaar liggen en elk lang genoeg duren om vlak te zijn (ongeveer tien seconden). Uit de vijf krachtniveaus en het nulpunt volgen zes punten ("knopen") die samen de kalibratie van die druksensor vormen: bij welke ruwe waarde hoort welk aantal gram. Krachten boven de top van de trap schat de website door de laatste lijn door te trekken; daar is de waarde minder zeker.
+
+De afbeeldingen hieronder zijn van een eerdere opname, met hogere trappen (ongeveer 2,6 kg). De vorm is hetzelfde, maar zo'n hoge trap wordt nu afgekeurd.
 
 ![Eén krachttrap: in groen de kracht van de loadcell, in blauw de druksensor waarop gedrukt wordt](img/kalibratie_opname_grafiek.png)
 
@@ -757,6 +759,7 @@ De knop is te gebruiken als de opname gestopt is of wordt afgespeeld, en er voor
 | "De opname loopt nog. ..." | Klik eerst op Stop. |
 | "Er is nog geen recording. ..." | Neem eerst een kalibratie-opname op. |
 | "In deze recording heeft geen enkele sensor een loadcell. ..." | Zonder loadcell is er geen referentie. Sluit de loadcell aan en neem opnieuw op. |
+| "De kalibratie-trappen in deze recording zijn ... g hoog. ..." | De trappen zijn lager dan 1200 g of hoger dan 1800 g. Meestal is bij Calibrate een verkeerd gewicht ingevuld: kalibreer de loadcell opnieuw. Klopt de loadcell, kijk dan de instelling van de printer na. Neem daarna opnieuw op. |
 | "In deze recording is geen kalibratie-trap (11 treden) gevonden: ..." | De printer heeft zijn parcours niet (volledig) afgelegd tijdens de opname, of de loadcell was niet gekalibreerd. |
 
 ### Het resultaat lezen
@@ -782,6 +785,7 @@ Per sensorgrid ("Module") staan drie aantallen:
 | H4 | Een trede op de heenweg en dezelfde trede op de terugweg verschillen te veel in kracht. |
 | H5 | Een trede is onrustig: de kracht of de sensorwaarde schommelt te veel. |
 | H6 | De zes knopen zijn niet goed te onderscheiden, of de druksensor reageert te weinig. |
+| H7 | De trap is lager dan 1200 g of hoger dan 1800 g. Vaak is dan bij Calibrate een verkeerd gewicht ingevuld. |
 
 Staat er "geen enkele sensor goedgekeurd", dan is er niets gewijzigd en ook niets naar de kaart geschreven.
 

@@ -2,7 +2,8 @@
 
 Dit document beschrijft hoe het meetsysteem sensorgrid_v8 er op dit moment voor zorgt dat de ruwe waarde van een druksensor bij de patiënt wordt weergegeven als een kracht in gram. Elke bewerkingsstap komt aan bod, met de getallen van een echte kalibratie-opname als voorbeeld.
 
-- **Stand:** de software van 24 november 2026.
+- **Stand:** de software van 15 december 2026.
+- **Let op de traphoogte:** sinds 15 december 2026 is de krachttrap ongeveer 1,5 kg hoog, met treden van ongeveer 300 g. De voorbeeldopname en de testopnames in dit document zijn van juni 2026 en hebben nog trappen van ongeveer 2,7 kg. Wat er veranderd is, staat in [hoofdstuk 3](#traphoogte).
 - **Voor wie:** onderzoekers die de kalibratie moeten kunnen uitleggen of beoordelen, bijvoorbeeld voor de ethische commissie. Kennis van de programmacode is niet nodig.
 - **Bediening:** hoe u de stappen op de website uitvoert, staat in de [handleiding voor de Onderzoeker](../UserManual_onderzoeker/UserManual_onderzoeker.md). Dit document legt uit wat er daarbij gerekend wordt.
 
@@ -56,12 +57,12 @@ De belangrijkste eigenschappen:
 
 Geen polynoom, en strikt genomen ook geen fit. De kalibratie is een **stuksgewijs lineaire interpolatie** (in het Engels: piecewise linear) door zes gemeten punten per druksensor.
 
-- **Zes knopen:** het nulpunt en vijf krachtniveaus, in de voorbeeldopname ongeveer 0, 530, 1050, 1580, 2130 en 2660 g.
+- **Zes knopen:** het nulpunt en vijf krachtniveaus, ongeveer 0, 300, 600, 900, 1200 en 1500 g. In de voorbeeldopname, met een hogere trap, zijn ze ongeveer 0, 530, 1050, 1580, 2130 en 2660 g.
 - **Vijf rechte lijnstukken** verbinden de knopen. Binnen elk lijnstuk is het verband lineair (eerste orde).
 - **Buiten de knopen** wordt het eerste of het laatste lijnstuk rechtdoor getrokken.
 - **Geen kleinste-kwadraten.** Elke knoop is rechtstreeks een gemeten waarde: de mediaan van de metingen op een krachtniveau, gemiddeld over de heenweg en de terugweg.
 
-Wie het in één zin wil opschrijven: *per druksensor een lineaire spline met zes knopen (vijf segmenten), bepaald uit een krachttrap van 0 tot ongeveer 2,7 kg en terug*. Zie [figuur 10](#fig10).
+Wie het in één zin wil opschrijven: *per druksensor een lineaire spline met zes knopen (vijf segmenten), bepaald uit een krachttrap van 0 tot ongeveer 1,5 kg en terug*. Zie [figuur 10](#fig10).
 
 <a id="fouten"></a>
 ### Welke fouten worden gecompenseerd?
@@ -70,7 +71,7 @@ Wie het in één zin wil opschrijven: *per druksensor een lineaire spline met ze
 |---|---|---|---|
 | **Offset** (nulpuntfout) | Ja | Per druksensor: het nulpunt is de eerste knoop van de curve, en vóór elke opname wordt het nulpunt opnieuw gemeten (Meting Voorbereiden) en de curve ernaartoe verschoven. Loadcell: Tare vóór elke opname, en per trap nog eens een eigen nulstelling. | Een nulpunt dat tijdens de opname verloopt. Een voorbereiding waarbij het sensorgrid niet onbelast was; de website waarschuwt als het nulpunt meer dan 150 g afwijkt van dat tijdens de kalibratie. |
 | **Gain** (gevoeligheid) | Ja | Per druksensor volgt de gevoeligheid uit zijn eigen knopen. De schaal van de loadcell volgt uit het bekende gewicht. | Een gevoeligheid die na de kalibratie verandert, wordt pas bij een nieuwe kalibratie gecorrigeerd. Een fout in het bekende gewicht werkt één op één door in alle grammen. |
-| **Non-linearity** | Ja, stuksgewijs | Zes knopen, vijf lijnstukken per druksensor. In het voorbeeld loopt de gevoeligheid terug van 0,064 naar 0,050 g per ruwe eenheid; de lijnstukken volgen dat. | De kromming tussen twee knopen (ongeveer 530 g uit elkaar). Boven de hoogste knoop wordt lineair doorgetrokken. De loadcell zelf wordt als lineair beschouwd. |
+| **Non-linearity** | Ja, stuksgewijs | Zes knopen, vijf lijnstukken per druksensor. In het voorbeeld loopt de gevoeligheid terug van 0,064 naar 0,050 g per ruwe eenheid; de lijnstukken volgen dat. | De kromming tussen twee knopen (ongeveer 300 g uit elkaar, in het voorbeeld 530 g). Boven de hoogste knoop wordt lineair doorgetrokken. De loadcell zelf wordt als lineair beschouwd. |
 | **Static drift** | Deels | Nulpuntdrift tussen kalibratie en meting: ja, door het nulpunt vóór elke opname te meten. Nulpuntdrift van de loadcell tijdens de kalibratie-opname: ja, per trap. | Drift tijdens een opname (kruip onder constante belasting) en drift van de gevoeligheid: nee. De website dwingt geen maximale leeftijd af voor de kalibratie van de druksensoren; alleen voor de loadcell vraagt ze het na als de kalibratie ouder is dan een dag. |
 | **Hysteresis** | Nee, wel gemiddeld | De curve is het gemiddelde van de heenweg (kracht loopt op) en de terugweg (kracht loopt af). De fout wordt daardoor verdeeld over beide richtingen in plaats van eenzijdig. | De hysterese zelf blijft als onzekerheid: ongeveer de halve breedte van de lus naar boven of naar beneden. Zie [hoofdstuk 6](#testopnames). |
 | **Repeatability** | Nee | Een toevallige fout is niet te compenseren. Ze wordt wel beperkt: de mediaan per trede, het nulpunt als gemiddelde over 1 s, en controles die een onrustige trap afkeuren. | De spreiding tussen herhaalde metingen. Zie [hoofdstuk 6](#testopnames). |
@@ -85,7 +86,7 @@ Deze punten staan niet in de lijst en worden door de kalibratie niet of maar dee
 - **Temperatuur.** Een nulpunt dat met de temperatuur verschuift, wordt door Meting Voorbereiden opgevangen. Een gevoeligheid die met de temperatuur verandert niet.
 - **Manier van belasten.** De kalibratie drukt met één stempel op één druksensor, op een vlak liggend sensorgrid. In een brace is de belasting verdeeld over meerdere druksensoren en ligt het sensorgrid gekromd. Overspraak tussen naburige druksensoren en het effect van de kromming op de gevoeligheid worden niet gekalibreerd.
 - **Kracht, geen druk.** De uitkomst is gram per druksensor. Voor een druk is ook het oppervlak nodig waarover de kracht werkt.
-- **Meetbereik.** De knopen lopen tot ongeveer 2,7 kg. Daarboven wordt doorgetrokken. De ruwe waarde kan niet hoger worden dan 65535; in de voorbeeldopname zit de hoogste trede daar al dicht bij (tot 59519).
+- **Meetbereik.** De knopen lopen tot ongeveer 1,5 kg (in de voorbeeldopname 2,7 kg). Daarboven wordt doorgetrokken; [hoofdstuk 3](#traphoogte) geeft een indruk van de fout. De ruwe waarde kan niet hoger worden dan 65535; in de voorbeeldopname zit de hoogste trede daar al dicht bij (tot 59519).
 - **Resolutie en ruis.** Eén ruwe eenheid is in het voorbeeld 0,05 tot 0,06 g. De ruis is in de praktijk groter dan de resolutie.
 - **Dynamisch gedrag.** Er komen ongeveer tien metingen per seconde binnen, en zowel het sensorbord als de weergave vlakken de waarde af. Snelle veranderingen worden daardoor afgezwakt en iets vertraagd getoond.
 - **Niet-gekalibreerde druksensoren.** Een druksensor zonder knopen toont 0 g. Een druksensor waarvan de laatste kalibratie is afgekeurd, werkt met een oudere. De knop kalibratie_check laat per druksensor zien hoe recent zijn kalibratie is.
@@ -143,6 +144,18 @@ Het sensorgrid ligt vast op een aangepaste 3D-printer. De printkop drukt via een
 
 Daarna gaat de printer naar de volgende druksensor. De website neemt alles op in één opname.
 
+<a id="traphoogte"></a>
+**De hoogte van de trap.** De trap is ongeveer 1500 g hoog, met treden van ongeveer 300 g. Tot 15 december 2026 was dat ongeveer 2500 g met treden van ongeveer 500 g; de voorbeeldopname is van vóór die datum. Er zijn twee dingen veranderd:
+
+- **De grens waarmee de website treden uit elkaar houdt** ([stap 4](#stap-treden)) ging van 200 naar 120 g. Dat is in beide gevallen 40% van een trede.
+- **De hoogte van de trap wordt nu gecontroleerd.** Een trap lager dan 1200 g of hoger dan 1800 g wordt afgekeurd (code H7, [stap 6](#stap-controles)). Dat is 1500 g met een marge van 20%. De marge vangt gewone verschillen op: in de testopnames van 2026 lagen 102 van de 103 goedgekeurde trappen binnen 20% van de middelste waarde.
+
+De andere eisen rekenen met de gemeten trede en schalen vanzelf mee.
+
+- **Een fout in de kalibratie van de loadcell valt hierdoor eerder op.** Is bij Calibrate een verkeerd gewicht ingevuld, dan zijn alle krachten met dezelfde factor fout. De andere eisen zijn relatief en merken dat niet. Wijkt de gemeten hoogte daardoor meer dan ongeveer 20% af, dan wordt de trap nu afgekeurd. Een kleinere fout blijft onopgemerkt.
+- **Opnames van vóór 15 december 2026 worden niet meer goedgekeurd.** Hun trappen zijn te hoog. Kalibraties die er al mee gemaakt zijn, blijven werken.
+- **Boven 1,5 kg is de uitkomst een schatting.** De website trekt daar het laatste lijnstuk door. Ter indicatie: van 103 goedgekeurde trappen uit de testopnames zijn alleen de knopen tot ongeveer 1,5 kg gebruikt om de kracht op de top (ongeveer 2,6 kg) te berekenen. Bij 80% van de trappen lag de uitkomst tussen 6% te laag en 5% te hoog, in de uitersten 23% te laag en 13% te hoog.
+
 ![Eén kalibratie-opname: boven de kracht van de loadcell, onder de ruwe waarden van de zes druksensoren](img/03_opname_zes_trappen.png)
 
 *Figuur 3. De voorbeeldopname (22 juni 2026, een testgrid met zes aangesloten druksensoren). Boven de kracht van de loadcell, onder de ruwe sensorwaarden. Elke trap hoort bij een andere druksensor. Druksensor 117 is in dit document het doorlopende voorbeeld.*
@@ -193,7 +206,7 @@ De laagste trede van de trap wordt per definitie 0 g. Dat gaat zo:
 3. **Het nulpunt van de kracht** is het gemiddelde van de twee kracht-medianen. Het wordt van alle krachten van deze trap afgetrokken.
 4. **Het nulpunt van de druksensor** is het gemiddelde van de twee sensor-medianen. Dat wordt de ruwe waarde van knoop 0.
 
-De laatste nul-trede telt alleen mee als haar kracht minder dan 200 g van de eerste afligt.
+De laatste nul-trede telt alleen mee als haar kracht minder dan 120 g van de eerste afligt.
 
 <a id="fig5"></a>
 ![De nul-treden aan het begin en het einde van de trap](img/05_nultrede_tarra.png)
@@ -214,13 +227,13 @@ De treden worden gezocht in de kracht van de loadcell, niet in de sensorwaarde. 
 1. **Gladstrijken.** De kracht wordt gladgestreken met een Hamming-venster van 50 metingen (ongeveer 5 seconden). Dit dient alleen om vlakke stukken te vinden.
 2. **Helling.** Per meting wordt de helling van die gladde lijn berekend: het verschil tussen de volgende en de vorige meting, gedeeld door twee.
 3. **De 40% vlakste metingen.** De metingen worden gesorteerd op helling. De 40% met de kleinste helling blijven over. De overgangen tussen de treden vallen zo af, en meestal ook het begin van een trede, waar de kracht nog nazakt.
-4. **Indelen in treden.** De overgebleven metingen worden in tijdsvolgorde doorlopen. Verschilt de gladgestreken kracht 200 g of meer van die van de vorige overgebleven meting, dan begint een nieuwe trede.
+4. **Indelen in treden.** De overgebleven metingen worden in tijdsvolgorde doorlopen. Verschilt de gladgestreken kracht 120 g of meer van die van de vorige overgebleven meting, dan begint een nieuwe trede.
 
 ![Het vinden van de treden: kracht, helling en sensorwaarde](img/06_treden_detectie.png)
 
 *Figuur 6. De trap van druksensor 117. Boven: de kracht per meting (dun), gladgestreken (dik) en de mediaan per trede (zwart). Midden: de helling op een logaritmische schaal; de oranje punten zijn de 40% vlakste metingen. Onder: de ruwe sensorwaarde met de mediaan over dezelfde metingen. De grijze banen zijn de elf treden.*
 
-De grens van 40% is relatief: bij deze trap komt ze uit op een helling van 0,15 g per meting. De eis van 200 g legt vast dat twee opeenvolgende krachtniveaus minstens 200 g uit elkaar moeten liggen.
+De grens van 40% is relatief: bij deze trap komt ze uit op een helling van 0,15 g per meting. De eis van 120 g legt vast dat twee opeenvolgende krachtniveaus minstens 120 g uit elkaar moeten liggen. Dat is 40% van een trede van 300 g. De figuren in dit document zijn getekend met de vroegere grens van 200 g; voor deze trap is de uitkomst gelijk.
 
 <a id="stap-mediaan"></a>
 ### Stap 5: één waarde per trede en het beleid bij uitschieters
@@ -244,7 +257,7 @@ De mediaan is de middelste waarde. Anders dan een gemiddelde verandert ze niet d
 <a id="stap-controles"></a>
 ### Stap 6: de controles
 
-Een druksensor krijgt alleen nieuwe knopen als zijn trap alle controles doorstaat. De grenzen zijn relatief: ze zijn een vijfde (20%) van de gemiddelde stap tussen twee treden. In het voorbeeld is die stap 532 g voor de kracht en 10708 ruwe eenheden voor de druksensor.
+Een druksensor krijgt alleen nieuwe knopen als zijn trap alle controles doorstaat. De grenzen zijn relatief: ze zijn een vijfde (20%) van de gemiddelde stap tussen twee treden. In het voorbeeld is die stap 532 g voor de kracht en 10708 ruwe eenheden voor de druksensor. Bij een trap van 1500 g is de krachtstap 300 g en de grens voor de kracht dus 60 g.
 
 | Code | Eis | Grens in het voorbeeld |
 |---|---|---|
@@ -254,6 +267,7 @@ Een druksensor krijgt alleen nieuwe knopen als zijn trap alle controles doorstaa
 | H4 | Symmetrie: een trede op de heenweg en dezelfde trede op de terugweg verschillen niet meer dan 20% van de gemiddelde krachtstap. | hoogstens 106 g |
 | H5 | Rust: binnen elke trede ligt 80% van de metingen (van het 10e tot het 90e percentiel) dichter bij elkaar dan 20% van de gemiddelde stap. Dit geldt voor de kracht en voor de sensorwaarde. | 106 g en 2142 ruw |
 | H6 | De zes knopen zijn te onderscheiden: de kracht loopt bij elke knoop op, de ruwe waarde neemt per knoop minstens 20% van de gemiddelde sensorstap toe, en de knopen beslaan samen minstens 500 ruwe eenheden. | 2142 ruw per knoop |
+| H7 | De trap is 1200 tot 1800 g hoog: de kracht op de top (trede 5) boven het nulpunt. | 2659 g; deze eis bestond nog niet |
 
 H5 kijkt naar alle metingen tussen het begin en het einde van de trede, ook naar de metingen die bij de mediaan niet meetellen.
 
@@ -351,7 +365,7 @@ Een druksensor zonder knopen geeft 0 g.
 <a id="testopnames"></a>
 ## 6. Wat de testopnames laten zien
 
-Dit hoofdstuk geeft een indruk van de grootte van hysterese en herhaalbaarheid. Het is geen validatie. De getallen komen uit zes kalibratie-opnames van 22 juni 2026, kort na elkaar gemaakt met een testgrid waarop zes druksensoren waren aangesloten, zonder het sensorgrid tussendoor los te nemen. Van de 36 trappen zijn er 33 goedgekeurd.
+Dit hoofdstuk geeft een indruk van de grootte van hysterese en herhaalbaarheid. Het is geen validatie. De getallen komen uit zes kalibratie-opnames van 22 juni 2026, kort na elkaar gemaakt met een testgrid waarop zes druksensoren waren aangesloten, zonder het sensorgrid tussendoor los te nemen. Van de 36 trappen zijn er 33 goedgekeurd, met de toenmalige grens van 200 g tussen twee treden.
 
 ![De curves van zes opnames op één dag, en de afwijking van elke curve ten opzichte van het gemiddelde](img/12_herhaling_zes_opnames.png)
 
@@ -362,7 +376,7 @@ Dit hoofdstuk geeft een indruk van de grootte van hysterese en herhaalbaarheid. 
 | Herhaalbaarheid van de kalibratie | Het verschil tussen de curve van één opname en de gemiddelde curve van dezelfde druksensor, boven 100 g | mediaan 19 g, 90% binnen 59 g, grootste 124 g |
 | Hysterese | Hoeveel gram de druksensor bij dezelfde kracht op de terugweg meer aangeeft dan op de heenweg (132 niveaus) | mediaan 50 g, 90% onder 109 g; de afzonderlijke waarden lopen van −78 tot 157 g |
 
-Ter vergelijking: het gekalibreerde bereik loopt tot ongeveer 2700 g.
+Ter vergelijking: het gekalibreerde bereik loopt in deze opnames tot ongeveer 2700 g. Voor trappen van 1500 g zijn deze waarden nog niet bepaald.
 
 - **Hysterese.** De curve ligt midden in de lus. De fout door hysterese is dus ongeveer de helft van de genoemde breedte: typisch 25 g, in een deel van de gevallen meer dan 50 g. Voor druksensor 117 in het voorbeeld is de breedte 58, 68, 91 en 29 g op de niveaus 1 tot en met 4. De afzonderlijke waarden spreiden sterk, omdat de sensorwaarde binnen een trede zelf ook nog verloopt.
 - **Herhaalbaarheid.** Het verschil tussen opnames loopt op met de kracht (rechts in de figuur).
@@ -387,8 +401,9 @@ De waarden staan als constanten in de code en zijn niet op de website in te stel
 | Trap vinden | Kopieën van de eerste en de laatste meting | 50 aan elke kant | `AC_LEAD_FRAMES` |
 | Treden | Hamming-venster voor het gladstrijken | 50 metingen | `AC_FIT_HAMMING_N` |
 | Treden | Aandeel vlakste metingen dat meetelt | 40% | `AC_FIT_FLAT_FRACTION` |
-| Treden, nulpunt | Krachtverschil waarbij een nieuwe trede begint | 200 g | `AC_PWL_STEP_THRESHOLD` |
+| Treden, nulpunt | Krachtverschil waarbij een nieuwe trede begint | 120 g | `AC_PWL_STEP_THRESHOLD` |
 | Controles | Aantal treden (H2) | 11 | `AC_EXPECTED_TREADS` |
+| Controles | Laagste en hoogste toegestane trap (H7) | 1200 g en 1800 g | `AC_STAIR_MIN_HEIGHT`, `AC_STAIR_MAX_HEIGHT` |
 | Controles | Toegestane afwijking bij H4, H5 en H6 | 20% van de gemiddelde stap | `AC_TOL` |
 | Controles | Aantal knopen en kleinste bereik in ruwe waarde (H6) | 6 en 500 ruw | `AC_KNOTS_PER_SENSOR`, `AC_MIN_KNOT_SPAN` |
 | Patiënt | Duur van de nulpuntmeting | 1 s | `OFF_MS` |

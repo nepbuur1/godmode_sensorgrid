@@ -2753,3 +2753,49 @@ still the same.
 - Afterwards the server (server_v8) was flashed back to COM12; its login page answers on the hotspot.
 - Not done: the fill test on this card; any check of the server pages with this card.
 - The numbers are in `SdCard_SdioAdafruit4682.md`, Measured results.
+
+### Calibration staircases of about 1.5 kg instead of 2.5 kg (2026-12-15)
+- Request of the user: the staircase is now about 1500 g high, in steps of about 300 g (it was 2500 g in steps
+  of 500 g). Fixed values, not derived from the recording.
+- Change: `AC_PWL_STEP_THRESHOLD` in `crt_GridAutoCalib.h` (server_v8) from 200 to 120 g, so again 40% of a step.
+  It is the only fixed number that depends on the height: the force difference that starts a new tread (and up to
+  which the last zero tread counts). H4, H5 and H6 use 20% of the measured mean step, so 60 g in force for steps
+  of 300 g. The 500 raw units of H1 and H6 and the margins of 50 g are unchanged. v7 is not changed.
+- The height itself was not checked in this step; that came right after it (next entry).
+- The Python side has the same value (`PWL_STEP_THRESHOLD` in `MeasurementViewer.py`, used by
+  `AutoCalibReference.py`). The synthetic recordings (`CalibSynth.py`), the self-tests and the disturbances in
+  `TmpWindowsWebsiteTest/tests` now use staircases of 1500 g.
+- Verified:
+  - `run_all.py`: 26 of 26; every disturbance is rejected on the intended rule.
+  - Staircases of 1500 g imitated from the 103 accepted real ones (force scaled down, loadcell noise kept):
+    101 accepted, against 96 with 200 g. Any threshold from 90 to 160 g gives the same 101.
+  - The 162 real staircases of June and August 2026 (about 2.6 kg): 100 accepted instead of 103, with the same
+    knots. The three that are lost now give 12 treads (H2): 2026-06-22T13-14-45 sensor 127,
+    2026-06-22T13-28-31 sensor 118 and 2026-08-25T12-48-32 sensor 119.
+- **Not verified: a real recording with staircases of 1.5 kg.** There is none yet.
+- To know: above the top of the staircase the last line is extended. With the knots up to about 1.5 kg only, the
+  force at about 2.6 kg came out between -6% and +5% for 80% of the staircases, at worst -23% and +13%.
+- Documents: `Kalibratie_druksensoren.md` (its figures stay on the example of June 2026 and the threshold of
+  200 g, set in `maak_figuren.py`), `UserManual_onderzoeker.md` appendix D, `sensorgrid_v8.md`. The `.html` and
+  `.pdf` exports and the screenshots are not renewed.
+
+### Calibration: staircases outside 1.2 to 1.8 kg are rejected (2026-12-15)
+- Request of the user, after the previous entry: a fixed check on the height, so that a loadcell calibrated with a
+  wrong weight is noticed. The other checks are relative and cannot see that.
+- New check **H7** in `crt_GridAutoCalib.h` (server_v8): the force on the top tread, relative to the zero treads, must
+  be 1200 to 1800 g (`AC_STAIR_MIN_HEIGHT`, `AC_STAIR_MAX_HEIGHT`; 1500 g with 20%, limits included). Order of the
+  reasons: H3, H7, H5, H4, H6. `AC_TOOL_VERSION` is 3.
+- `crt_GridAutoCalibUi.h`: when no staircase is accepted the button is gray and the result panel cannot be opened, so
+  the explanation of the gray button now gives the heights found, the limits and what to check.
+- Consequence, known to the user: recordings from before this date (about 2.6 kg) can no longer be used to
+  recalibrate. Calibrations already made with them keep working.
+- The Python side has the same rule (`AutoCalibReference.py`, version 3). `CalibSynth.py` got `--height`.
+- Verified:
+  - `run_all.py`: 42 of 42. New: synthetic staircases of 1000, 1250, 1750 and 2650 g, the limits themselves, and the
+    real recordings both as they are (nothing accepted) and with the forces converted to about 1500 g (accepted).
+  - The 103 real staircases that were accepted earlier: none accepted as they are, 102 when converted to 1500 g.
+    With a weight entered 10% too high 102 are still accepted (an error that small is not noticed), 25% too high
+    26, 30% too low 1, twice too high none, half none.
+  - The text of the gray button, in Node.js, for too high, too low, good and no staircase.
+- **Not verified:** a real recording with staircases of 1.5 kg, and the page itself was not clicked through.
+- Documents: `Kalibratie_druksensoren.md`, `UserManual_onderzoeker.md` appendix D, `sensorgrid_v8.md`.
